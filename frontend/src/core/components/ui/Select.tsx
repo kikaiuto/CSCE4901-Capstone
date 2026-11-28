@@ -5,6 +5,30 @@ import { cn } from '@/core/lib/cn'
 export interface SelectOption {
   value: string
   label: string
+  group?: string
+}
+
+interface OptionGroup {
+  group: string | undefined
+  options: SelectOption[]
+}
+
+function groupOptions(options: SelectOption[]): OptionGroup[] {
+  const groups: OptionGroup[] = []
+  for (const option of options) {
+    const last = groups[groups.length - 1]
+    if (last && last.group === option.group) last.options.push(option)
+    else groups.push({ group: option.group, options: [option] })
+  }
+  return groups
+}
+
+function renderOptions(options: SelectOption[]) {
+  return options.map((option) => (
+    <option key={option.value} value={option.value}>
+      {option.label}
+    </option>
+  ))
 }
 
 export type SelectSize = 'sm' | 'md'
@@ -53,11 +77,15 @@ export function Select({
             className,
           )}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {groupOptions(options).map((entry, i) =>
+            entry.group === undefined ? (
+              renderOptions(entry.options)
+            ) : (
+              <optgroup key={`${entry.group}-${i}`} label={entry.group}>
+                {renderOptions(entry.options)}
+              </optgroup>
+            ),
+          )}
         </select>
         <svg
           viewBox="0 0 12 12"

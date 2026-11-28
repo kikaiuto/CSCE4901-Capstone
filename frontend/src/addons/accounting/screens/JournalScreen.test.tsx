@@ -37,6 +37,50 @@ describe('JournalScreen', () => {
     expect(screen.getAllByRole('option', { name: '2000 · Accounts payable' })).toHaveLength(2)
   })
 
+  it('refuses to post a line that has an amount but no account', async () => {
+    serve(() => jsonResponse({}))
+    const user = userEvent.setup()
+    renderWithRouter(<JournalScreen />)
+    await screen.findAllByRole('option', { name: '1300 · Inventory' })
+    await user.selectOptions(screen.getByLabelText('Account, line 1'), 'acc-1300')
+    await user.type(screen.getByLabelText('Debit, line 1'), '100')
+    await user.type(screen.getByLabelText('Credit, line 2'), '100')
+    await user.click(screen.getByRole('button', { name: 'Post entry' }))
+
+    expect(screen.getByText('Choose an account for this line')).toBeInTheDocument()
+    expect(screen.getByLabelText('Credit, line 2')).toHaveAttribute('aria-invalid', 'true')
+    expect(posts()).toHaveLength(0)
+  })
+
+  it('refuses an amount with a currency symbol or thousands separator', async () => {
+    serve(() => jsonResponse({}))
+    const user = userEvent.setup()
+    renderWithRouter(<JournalScreen />)
+    await screen.findAllByRole('option', { name: '1300 · Inventory' })
+    await user.selectOptions(screen.getByLabelText('Account, line 1'), 'acc-1300')
+    await user.selectOptions(screen.getByLabelText('Account, line 2'), 'acc-2000')
+    await user.type(screen.getByLabelText('Debit, line 1'), '$1,000')
+    await user.type(screen.getByLabelText('Credit, line 2'), '1000')
+    await user.click(screen.getByRole('button', { name: 'Post entry' }))
+
+    expect(screen.getByText('Enter a plain number, such as 100 or 49.99')).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
+  })
+
+  it('groups the account picker by account type', async () => {
+    serve(() => jsonResponse({}))
+    renderWithRouter(<JournalScreen />)
+
+    await screen.findAllByRole('option', { name: '1300 · Inventory' })
+    const picker = screen.getByLabelText('Account, line 1')
+    expect(within(picker).getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual([
+      'Assets',
+      'Liabilities',
+      'Expenses',
+    ])
+    expect(within(picker).getByRole('option', { name: 'Choose an account' }).closest('optgroup')).toBeNull()
+  })
+
   it('meters debits against credits without float error', async () => {
     serve(() => jsonResponse({}))
     const user = userEvent.setup()

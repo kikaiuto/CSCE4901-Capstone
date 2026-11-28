@@ -22,12 +22,27 @@ import {
 } from '../hooks/useJournal'
 import { ACCOUNTING_SECTIONS } from '../sections'
 
-const PROBLEMS: Record<LineProblem, string> = {
+type DraftProblem = LineProblem | 'no_account' | 'not_a_number'
+
+const PROBLEMS: Record<DraftProblem, string> = {
   both_sides: 'Enter a debit or a credit, not both',
   neither_side: 'Enter a debit or a credit',
   negative: 'Amounts cannot be negative',
   too_precise: 'Use at most two decimal places',
+  no_account: 'Choose an account for this line',
+  not_a_number: 'Enter a plain number, such as 100 or 49.99',
 }
+
+const AMOUNT = /^\d*(?:\.\d*)?$/
+
+const ACCOUNT_GROUPS: Record<string, string> = {
+  asset: 'Assets',
+  liability: 'Liabilities',
+  equity: 'Equity',
+  revenue: 'Revenue',
+  expense: 'Expenses',
+}
+const GROUP_ORDER = [...Object.values(ACCOUNT_GROUPS), 'Other']
 
 interface DraftLine {
   id: number
@@ -48,17 +63,20 @@ export function JournalScreen() {
   const [memo, setMemo] = useState('')
   const [date, setDate] = useState(today)
   const [lines, setLines] = useState<DraftLine[]>(() => [blankLine(), blankLine()])
-  const [problems, setProblems] = useState<Record<number, LineProblem>>({})
+  const [problems, setProblems] = useState<Record<number, DraftProblem>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [posting, setPosting] = useState(false)
   const accounts = useAccounts()
   const recent = useRecentEntries()
   const accountOptions = [
     { value: '', label: 'Choose an account' },
-    ...accounts.items.map((a) => ({
-      value: a.account_id,
-      label: `${a.account_code} · ${a.account_name}`,
-    })),
+    ...accounts.items
+      .map((a) => ({
+        value: a.account_id,
+        label: `${a.account_code} · ${a.account_name}`,
+        group: ACCOUNT_GROUPS[a.account_type] ?? 'Other',
+      }))
+      .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group)),
   ]
 
   const debitCents = lines.reduce((total, line) => total + toCents(line.debit), 0)
@@ -73,6 +91,19 @@ export function JournalScreen() {
     if (posting) return
     // Blank rows are dropped; `sent` maps the server's line index back to its row.
     const sent = lines.filter((line) => line.accountId || line.debit.trim() || line.credit.trim())
+    const local: Record<number, DraftProblem> = {}
+    for (const line of sent) {
+      if (!AMOUNT.test(line.debit.trim()) || !AMOUNT.test(line.credit.trim())) {
+        local[line.id] = 'not_a_number'
+      } else if (!line.accountId) {
+        local[line.id] = 'no_account'
+      }
+    }
+    if (Object.keys(local).length > 0) {
+      setProblems(local)
+      setFailure('Fix the highlighted lines before posting')
+      return
+    }
     setPosting(true)
     setFailure(null)
     setProblems({})

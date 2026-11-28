@@ -28,6 +28,31 @@ describe('Select', () => {
     expect(screen.getByLabelText('Workspace')).toHaveValue('cedar')
   })
 
+  it('groups options that carry a group label', () => {
+    render(
+      <Select
+        label="Account"
+        options={[
+          { value: '', label: 'Choose' },
+          { value: 'cash', label: 'Cash', group: 'Assets' },
+          { value: 'sales', label: 'Sales', group: 'Revenue' },
+          { value: 'rent', label: 'Rent', group: 'Expenses' },
+        ]}
+      />,
+    )
+
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual([
+      'Assets',
+      'Revenue',
+      'Expenses',
+    ])
+    expect(screen.getByRole('option', { name: 'Choose' }).closest('optgroup')).toBeNull()
+    expect(screen.getByRole('option', { name: 'Sales' }).closest('optgroup')).toHaveAttribute(
+      'label',
+      'Revenue',
+    )
+  })
+
   it('announces an error', () => {
     render(<Select label="Workspace" options={options} error="Choose a workspace" />)
 
