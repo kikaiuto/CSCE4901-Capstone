@@ -27,7 +27,7 @@ export const manifest: AddonManifest = {
       path: '/inventory/products/:sku',
       crumb: (params) => params.sku ?? '',
       view: 'record',
-      example: '/inventory/products/WA-100',
+      example: '/inventory/products/LAP-01',
       load: () => import('./screens/ProductScreen').then((m) => m.ProductScreen),
     },
   ],

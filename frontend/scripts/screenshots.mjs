@@ -14,7 +14,7 @@ const ROUTES = [
   ['sales-customer', '/sales/customers/cus-riverside'],
   ['inventory-products', '/inventory/products'],
   ['inventory-product-new', '/inventory/products/new'],
-  ['inventory-product', '/inventory/products/WA-100'],
+  ['inventory-product', '/inventory/products/LAP-01'],
   ['procurement-orders', '/procurement/orders'],
   ['procurement-receive', '/procurement/orders/PO-0214'],
   ['accounting-journal', '/accounting/journal'],

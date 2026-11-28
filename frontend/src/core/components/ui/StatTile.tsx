@@ -4,7 +4,7 @@ import { Figure, type FigureKind, type FigureTone } from './Figure'
 
 export interface StatTileProps {
   label: string
-  value: string
+  value: string | null
   kind?: FigureKind
   places?: number
   tone?: FigureTone
@@ -24,7 +24,13 @@ export function StatTile({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <p className="section-label">{label}</p>
-      <Figure value={value} kind={kind} places={places} tone={tone} className="text-2xl tracking-tight" />
+      {value === null ? (
+        <span aria-label="Not tracked yet" className="figure text-2xl tracking-tight text-ink-faint">
+          —
+        </span>
+      ) : (
+        <Figure value={value} kind={kind} places={places} tone={tone} className="text-2xl tracking-tight" />
+      )}
       {detail && <p className="text-xs text-ink-muted">{detail}</p>}
     </div>
   )
