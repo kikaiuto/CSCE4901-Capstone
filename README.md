@@ -16,11 +16,11 @@ Where things stand today:
 
 | Part | State |
 | --- | --- |
-| Frontend | Built. Every screen renders from fixture data, and CI lints, typechecks, tests and builds it. |
+| Frontend | Screens built. Sign-in and journal entry call the backend; most other screens use fixture data. CI lints, typechecks, tests and builds it. |
 | Backend | Database models, migrations, authentication, tenant isolation, role guards, and product-read APIs are integrated. Operational write services remain to be built. |
 | Infra | Local stack runs under `docker-compose.yml` with `make up`. That is the only environment for now; the Terraform under `infra/terraform/` is parked until the team picks cloud work back up. |
 
-The frontend still uses fixtures. Any button that would write data is rendered
+Most frontend screens still use fixtures. Actions without an API connection are rendered
 visibly inert: dashed border, a leading ✕, and a "Not wired up yet" tooltip. When you build
 the endpoint behind one, remove its `unwired` prop. A test checks every screen,
 so forgetting fails the suite.
@@ -85,11 +85,14 @@ without a rebuild. `make logs` tails everything, `make down` stops it, and
 `make clean` also drops the database volume. `make test` and `make lint` run
 both suites inside the containers.
 
-The sign-in screen still goes straight through: submitting it signs in the demo
-user from the base addon's fixtures. Backend login is available at
-`POST /api/base/auth/login` and takes an organization UUID, email, and password.
-The session store and API client in `frontend/src/core` are wired, so connecting
-the screen to that endpoint is a change to the sign-in screen alone.
+The sign-in screen now requires an organization, email, and password. It calls
+`POST /api/base/auth/login`, then verifies the returned token with
+`GET /api/base/auth/me` before storing the session and opening the requested screen.
+The organization selector currently lists the two local seed companies:
+Northstar Electronics Demo and Cedar Retail Demo. Their demo Owner accounts
+must be seeded first; the separate demo-account change provides those users.
+The form reports invalid credentials and connection failures and blocks duplicate
+submissions while signing in. Other screens still use fixtures unless noted above.
 Migrations run automatically on `make up`; `make revision m="add products"`
 generates a new one after changing models. The original database migration is
 preserved; the integration adds a follow-up migration for account status, tenant

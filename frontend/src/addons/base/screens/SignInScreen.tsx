@@ -1,20 +1,49 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/core/components/ui/Button'
 import { Field } from '@/core/components/ui/Field'
 import { operationLabels } from '@/core/app/registry'
-import { signIn } from '@/core/app/session'
-import { demoSession } from '../fixtures/org'
+import { signInWithPassword } from '@/core/app/session'
+import { ApiError } from '@/core/lib/api'
+import { demoOrganizations } from '../demoOrganizations'
 
 export function SignInScreen() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/home'
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    signIn(demoSession)
-    navigate(from, { replace: true })
+    if (pending) return
+    const data = new FormData(event.currentTarget)
+    const organization = demoOrganizations.find((item) => item.id === data.get('organization'))
+    if (!organization) {
+      setError('Select an organization to continue.')
+      return
+    }
+    setError(null)
+    setPending(true)
+    try {
+      await signInWithPassword({
+        organizationId: organization.id,
+        organizationName: organization.name,
+        email: String(data.get('email') ?? ''),
+        password: String(data.get('password') ?? ''),
+      })
+      navigate(from, { replace: true })
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.status === 401
+            ? 'Check your organization, email, and password.'
+            : cause.message
+          : 'Could not sign in. Please try again.',
+      )
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -38,26 +67,61 @@ export function SignInScreen() {
             <h1 className="display text-3xl">Sign in</h1>
             <p className="mt-2 text-md text-ink-muted">Use your work email.</p>
 
-            <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
-              <Field
-                label="Email"
-                type="email"
-                name="email"
-                autoComplete="email"
-                placeholder="name@company.com"
-                defaultValue="dana@acmesupply.com"
-              />
-              <Field
-                label="Password"
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                defaultValue="placeholder"
-              />
+            <form onSubmit={handleSubmit} className="mt-7">
+              <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
+                <legend className="sr-only">Sign-in details</legend>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="organization" className="text-sm text-ink-muted">
+                    Organization
+                  </label>
+                  <select
+                    id="organization"
+                    name="organization"
+                    required
+                    defaultValue=""
+                    className="h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-base focus:border-accent focus:outline-none"
+                  >
+                    <option value="" disabled>
+                      Select your organization
+                    </option>
+                    {demoOrganizations.map((organization) => (
+                      <option key={organization.id} value={organization.id}>
+                        {organization.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Field
+                  label="Email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  required
+                />
+                <Field
+                  label="Password"
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                />
 
-              <Button type="submit" variant="primary" shortcut="↵" className="mt-2 h-10 w-full">
-                Sign in
-              </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  shortcut="↵"
+                  aria-busy={pending}
+                  className="mt-2 h-10 w-full"
+                >
+                  {pending ? 'Signing in…' : 'Sign in'}
+                </Button>
+              </fieldset>
+              {error && (
+                <p role="alert" className="mt-4 text-sm text-negative">
+                  {error}
+                </p>
+              )}
             </form>
 
             <div className="mt-5 flex items-center justify-between text-base">

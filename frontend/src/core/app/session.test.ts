@@ -143,11 +143,13 @@ describe('signInWithPassword', () => {
 
     const result = await signInWithPassword({
       organizationId: 'o1',
+      organizationName: 'Acme Supply',
       email: 'lee@acmesupply.com',
       password: 'secret',
     })
 
     expect(result.token).toBe('jwt')
+    expect(result.organization.name).toBe('Acme Supply')
     expect(getSession()).toBe(result)
     expect(result.expiresAt).toBeGreaterThan(Date.now() + 3_500_000)
     expect(result.expiresAt).toBeLessThanOrEqual(Date.now() + 3_600_000)
@@ -163,6 +165,17 @@ describe('signInWithPassword', () => {
     const [meUrl, meInit] = fetchMock.mock.calls[1]
     expect(meUrl).toBe('/api/base/auth/me')
     expect(meInit?.headers).toMatchObject({ Authorization: 'Bearer jwt' })
+  })
+
+  it('rejects a current user from a different organization', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ access_token: 'jwt', token_type: 'bearer', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ ...me, organization_id: 'another-organization' }))
+
+    await expect(
+      signInWithPassword({ organizationId: 'o1', email: me.email, password: 'secret' }),
+    ).rejects.toMatchObject({ code: 'organization_mismatch' })
+    expect(getSession()).toBeNull()
   })
 
   it('leaves the visitor signed out when the credentials are refused', async () => {

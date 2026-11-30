@@ -38,6 +38,7 @@ export interface CurrentUserResponse {
 
 export interface Credentials {
   organizationId: string
+  organizationName?: string
   email: string
   password: string
 }
@@ -164,7 +165,11 @@ export async function signInWithPassword(credentials: Credentials): Promise<Sess
   const me = await api.get<CurrentUserResponse>('/api/base/auth/me', {
     token: token.access_token,
   })
+  if (me.organization_id !== credentials.organizationId) {
+    throw new ApiError(0, 'organization_mismatch', 'The server returned a different organization')
+  }
   const session = sessionFromApi(token.access_token, me, token.expires_in)
+  if (!session.organization.name) session.organization.name = credentials.organizationName ?? ''
   signIn(session)
   return session
 }
