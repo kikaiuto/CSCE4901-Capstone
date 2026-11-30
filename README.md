@@ -108,6 +108,33 @@ ever talks to `localhost:5173` and no CORS setup is needed. The proxy target
 defaults to `http://localhost:8000`; set `API_PROXY_TARGET` to point it elsewhere
 (Compose sets it to the backend container).
 
+### Local demo accounts
+
+With the Docker stack running, seed the local database:
+
+```powershell
+docker compose exec backend python -m scripts.seed
+```
+
+On a clean database, the seed creates one Owner per demo organization:
+
+| Organization | Organization UUID | Email |
+| --- | --- | --- |
+| Northstar Electronics Demo | `6fd03a14-80fd-5476-a84e-ae0c2c0c6e4d` | `owner@northstar.example.test` |
+| Cedar Retail Demo | `d3d1a2ca-f45e-5da5-8ef8-3486edc3fe4a` | `owner@cedar.example.test` |
+
+Both new accounts use password `Sector7-demo-owner-2026!`, stored as Argon2id
+hashes. These are local demo credentials. The seed command refuses non-local
+environments and databases other than local PostgreSQL `sector7`.
+Running it again preserves existing accounts, passwords, roles, and active status.
+
+To verify login, open <http://localhost:8000/docs> and call
+`POST /api/base/auth/login` with the organization's UUID, email, and password.
+The response contains an access token. Use it as `Authorization: Bearer <token>`
+on `GET /api/base/auth/me` to check the organization and Owner role.
+The website's sign-in screen still uses its demo session until its separate
+API integration is completed.
+
 ### Where to start
 
 | You are working on | Start in |

@@ -9,6 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.addons.base.models import Role, User
 
 
+async def get_role_id(session: AsyncSession, *, organization_id: UUID, name: str) -> UUID:
+    statement = select(Role.role_id).where(
+        Role.organization_id == organization_id, Role.name == name
+    )
+    return (await session.execute(statement)).scalar_one()
+
+
 def _users_with_roles() -> Select:
     return select(User, Role.name).join(
         Role,
