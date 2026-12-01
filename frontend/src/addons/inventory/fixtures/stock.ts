@@ -1,16 +1,14 @@
 export type StockWindow = '30D' | '60D' | '90D'
 
-export interface StockPoint {
-  label: string
-  onHand: number
-}
-
-export interface LedgerEntry {
-  id: string
-  date: string
-  source: string
-  change: string
-  balance: string
+export interface LedgerRow {
+  ledger_id: string
+  product_id: string
+  change_quantity: number
+  resulting_on_hand: number
+  unit_cost: string
+  reference_document: string | null
+  user_id: string | null
+  created_at: string
 }
 
 export interface OpenDocument {
@@ -23,47 +21,40 @@ export interface OpenDocument {
   action: string
 }
 
-export const stockSeries: Record<StockWindow, StockPoint[]> = {
-  '30D': [
-    { label: 'Sep 1', onHand: 20 },
-    { label: 'Sep 5', onHand: 20 },
-    { label: 'Sep 12', onHand: 58 },
-    { label: 'Sep 18', onHand: 56 },
-    { label: 'Sep 20', onHand: 10 },
-    { label: 'Sep 24', onHand: 4 },
-    { label: 'Sep 30', onHand: 4 },
-  ],
-  '60D': [
-    { label: 'Aug 15', onHand: 41 },
-    { label: 'Aug 22', onHand: 29 },
-    { label: 'Sep 1', onHand: 20 },
-    { label: 'Sep 8', onHand: 8 },
-    { label: 'Sep 12', onHand: 58 },
-    { label: 'Sep 18', onHand: 56 },
-    { label: 'Sep 20', onHand: 10 },
-    { label: 'Sep 24', onHand: 4 },
-    { label: 'Sep 30', onHand: 4 },
-  ],
-  '90D': [
-    { label: 'Jul 5', onHand: 64 },
-    { label: 'Jul 20', onHand: 52 },
-    { label: 'Aug 5', onHand: 47 },
-    { label: 'Aug 15', onHand: 41 },
-    { label: 'Sep 1', onHand: 20 },
-    { label: 'Sep 12', onHand: 58 },
-    { label: 'Sep 20', onHand: 10 },
-    { label: 'Sep 30', onHand: 4 },
-  ],
+export const stockToday = '2026-09-30'
+
+function row(
+  id: number,
+  date: string,
+  document: string,
+  change: number,
+  balance: number,
+  cost: string,
+): LedgerRow {
+  return {
+    ledger_id: `ledger-${id}`,
+    product_id: 'sample',
+    change_quantity: change,
+    resulting_on_hand: balance,
+    unit_cost: cost,
+    reference_document: document,
+    user_id: null,
+    created_at: `${date}T15:00:00Z`,
+  }
 }
 
-export const todayLabel = 'Sep 30'
-
-export const stockLedger: LedgerEntry[] = [
-  { id: 'l-1', date: '09-24', source: 'SO-1039', change: '-6', balance: '4' },
-  { id: 'l-2', date: '09-20', source: 'SO-1031', change: '-46', balance: '10' },
-  { id: 'l-3', date: '09-18', source: 'ADJ-0042', change: '-2', balance: '56' },
-  { id: 'l-4', date: '09-12', source: 'PO-0211', change: '+50', balance: '58' },
-  { id: 'l-5', date: '09-05', source: 'SO-1024', change: '-12', balance: '8' },
+export const stockLedger: LedgerRow[] = [
+  row(11, '2026-09-24', 'SO-1039', -6, 4, '548.2000'),
+  row(10, '2026-09-20', 'SO-1031', -46, 10, '548.2000'),
+  row(9, '2026-09-18', 'ADJ-0042', -2, 56, '548.2000'),
+  row(8, '2026-09-12', 'PO-0211', 50, 58, '548.2000'),
+  row(7, '2026-09-05', 'SO-1024', -12, 8, '550.0000'),
+  row(6, '2026-09-01', 'SO-1020', -9, 20, '550.0000'),
+  row(5, '2026-08-22', 'SO-1017', -12, 29, '550.0000'),
+  row(4, '2026-08-15', 'SO-1011', -6, 41, '550.0000'),
+  row(3, '2026-08-05', 'SO-1002', -5, 47, '550.0000'),
+  row(2, '2026-07-20', 'SO-0987', -12, 52, '550.0000'),
+  row(1, '2026-07-05', 'PO-0198', 64, 64, '550.0000'),
 ]
 
 export const openDocuments: OpenDocument[] = [

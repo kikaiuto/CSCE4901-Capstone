@@ -18,6 +18,7 @@ from app.addons.inventory.health import (
         (10, 10, StockStatus.HEALTHY, 0),
         (1, 0, StockStatus.HEALTHY, 0),
         (0, 0, StockStatus.OUT_OF_STOCK, 0),
+        (-3, 10, StockStatus.OUT_OF_STOCK, 13),
     ],
 )
 def test_inventory_health(
@@ -32,13 +33,6 @@ def test_inventory_health(
     assert result.suggested_restock_quantity == restock
 
 
-@pytest.mark.parametrize(
-    ("quantity", "threshold"),
-    [
-        (-1, 10),
-        (5, -1),
-    ],
-)
-def test_negative_inputs_rejected(quantity, threshold):
+def test_negative_threshold_rejected():
     with pytest.raises(ValueError):
-        calculate_inventory_health(quantity, threshold)
+        calculate_inventory_health(5, -1)

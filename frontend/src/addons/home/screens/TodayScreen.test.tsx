@@ -1,10 +1,29 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { InventoryDashboardSummary } from '@/addons/home/fixtures/dashboard'
 import { note } from '@/addons/home/fixtures/metrics'
 import { queue, queueCount } from '@/addons/home/fixtures/queue'
+import { demoSession } from '@/addons/base/fixtures/org'
+import { signIn } from '@/core/app/session'
+import { jsonResponse, mockFetch } from '@/core/test/fetch'
 import { renderWithRouter } from '@/core/test/renderWithRouter'
 import { TodayScreen } from './TodayScreen'
+
+const fetchMock = mockFetch()
+
+const summary: InventoryDashboardSummary = {
+  total_products: 12,
+  on_hand_units: 480,
+  available_units: 455,
+  inventory_value: '48250.0000',
+  low_stock_products: 2,
+  out_of_stock_products: 0,
+}
+
+beforeEach(() => {
+  fetchMock.mockImplementation(async () => jsonResponse(summary))
+})
 
 function renderToday(openCommandBar = vi.fn()) {
   renderWithRouter(<TodayScreen />, { outletContext: { openCommandBar } })
@@ -25,6 +44,32 @@ describe('TodayScreen', () => {
     expect(
       screen.getByText(`${queueCount} things need you. Nothing is overdue.`),
     ).toBeInTheDocument()
+  })
+
+  it('shows live stock figures from the inventory dashboard', async () => {
+    renderToday()
+
+    const strip = await screen.findByLabelText('Inventory')
+    expect(within(strip).getByText('$48,250')).toBeInTheDocument()
+    expect(within(strip).getByText('455')).toBeInTheDocument()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/home/dashboard/inventory')
+  })
+
+  it('leaves stock figures off Home for a role the dashboard refuses', () => {
+    signIn({ ...demoSession, user: { ...demoSession.user, role: 'Accounting' } })
+    renderToday()
+
+    expect(screen.queryByLabelText('Inventory')).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says why the stock figures are missing when the dashboard fails', async () => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({ error: 'forbidden', message: 'Your role cannot see the dashboard', details: {} }, 403),
+    )
+    renderToday()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role cannot see the dashboard')
   })
 
   it('offers the ask line instead of an AI tab', () => {

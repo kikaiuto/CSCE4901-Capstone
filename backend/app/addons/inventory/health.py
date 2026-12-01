@@ -29,14 +29,10 @@ def calculate_inventory_health(
 ) -> InventoryHealth:
     """Calculate inventory status and minimum replenishment quantity."""
 
-    if quantity < 0:
-        raise ValueError("Stock quantity cannot be negative")
-
     if safety_stock_threshold < 0:
         raise ValueError("Safety stock threshold cannot be negative")
 
-    # Zero inventory is always out of stock.
-    if quantity == 0:
+    if quantity <= 0:
         status = StockStatus.OUT_OF_STOCK
 
     # Low stock means inventory is BELOW the safety threshold.

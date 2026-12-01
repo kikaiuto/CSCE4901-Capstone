@@ -11,6 +11,7 @@ import { queueFor } from '@/addons/home/fixtures/queue'
 import { today } from '@/addons/base/fixtures/org'
 import { note } from '@/addons/home/fixtures/metrics'
 import { AskLine } from '../components/AskLine'
+import { InventoryStrip } from '../components/InventoryStrip'
 import { MetricStrip } from '../components/MetricStrip'
 import { QueueGroup } from '../components/QueueGroup'
 
@@ -32,6 +33,8 @@ export function TodayScreen() {
   const fresh = useFirstVisit('home')
 
   const visible = queueFor(canSee)
+  const showStock = canSee('Inventory')
+  const noteStep = showStock ? 11 : 7
   const count = visible.reduce((total, group) => total + group.items.length, 0)
 
   return (
@@ -62,11 +65,12 @@ export function TodayScreen() {
 
       <div className="mt-9">
         <MetricStrip fresh={fresh} />
+        {showStock && <InventoryStrip fresh={fresh} />}
       </div>
 
       <p
         className={cn(fresh && 'rise', 'mt-7 border-l-2 border-accent pl-4 text-md text-ink-muted')}
-        style={fresh ? riseAt(6) : undefined}
+        style={fresh ? riseAt(noteStep) : undefined}
       >
         {note}
       </p>
@@ -74,7 +78,7 @@ export function TodayScreen() {
       <div className="mt-12 flex flex-col gap-11">
         {visible.length > 0 ? (
           visible.map((group, index) => (
-            <QueueGroup key={group.id} group={group} index={index} fresh={fresh} />
+            <QueueGroup key={group.id} group={group} step={noteStep + 1 + index} fresh={fresh} />
           ))
         ) : (
           <EmptyState

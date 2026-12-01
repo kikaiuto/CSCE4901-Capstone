@@ -11,9 +11,9 @@ export const accessMatrix: Record<Role, Record<AccessArea, AccessLevel>> = {
   Owner: { Sales: 'full', Inventory: 'full', Procurement: 'full', Accounting: 'full', Admin: 'full' },
   Admin: { Sales: 'full', Inventory: 'full', Procurement: 'full', Accounting: 'full', Admin: 'full' },
   Sales: { Sales: 'full', Inventory: 'view', Procurement: 'none', Accounting: 'none', Admin: 'none' },
-  Inventory: { Sales: 'view', Inventory: 'full', Procurement: 'view', Accounting: 'none', Admin: 'none' },
-  Purchasing: { Sales: 'none', Inventory: 'view', Procurement: 'full', Accounting: 'view', Admin: 'none' },
-  Accounting: { Sales: 'view', Inventory: 'view', Procurement: 'view', Accounting: 'full', Admin: 'none' },
+  Inventory: { Sales: 'none', Inventory: 'full', Procurement: 'view', Accounting: 'none', Admin: 'none' },
+  Purchasing: { Sales: 'none', Inventory: 'view', Procurement: 'full', Accounting: 'none', Admin: 'none' },
+  Accounting: { Sales: 'view', Inventory: 'none', Procurement: 'view', Accounting: 'full', Admin: 'none' },
 }
 
 export const roleOrder = ROLES
