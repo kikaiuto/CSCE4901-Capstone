@@ -9,6 +9,7 @@ export interface StatTileProps {
   places?: number
   tone?: FigureTone
   detail?: ReactNode
+  emptyLabel?: string
   className?: string
 }
 
@@ -19,13 +20,14 @@ export function StatTile({
   places,
   tone = 'default',
   detail,
+  emptyLabel = 'Not tracked yet',
   className,
 }: StatTileProps) {
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <p className="section-label">{label}</p>
       {value === null ? (
-        <span aria-label="Not tracked yet" className="figure text-2xl tracking-tight text-ink-faint">
+        <span aria-label={emptyLabel}className="figure text-2xl tracking-tight text-ink-faint">
           —
         </span>
       ) : (

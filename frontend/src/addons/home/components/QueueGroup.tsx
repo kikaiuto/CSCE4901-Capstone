@@ -43,13 +43,13 @@ function Row({ item }: { item: QueueItem }) {
 
 export interface QueueGroupProps {
   group: QueueGroupData
-  index: number
+  step: number
   fresh?: boolean
 }
 
-export function QueueGroup({ group, index, fresh = false }: QueueGroupProps) {
+export function QueueGroup({ group, step, fresh = false }: QueueGroupProps) {
   return (
-    <section className={cn(fresh && 'rise')} style={fresh ? riseAt(index + 7) : undefined}>
+    <section className={cn(fresh && 'rise')} style={fresh ? riseAt(step) : undefined}>
       <div className="flex items-baseline justify-between border-b border-line pb-2">
         <h2 className="section-label">{group.label}</h2>
         <span className="figure text-micro text-ink-faint">{group.items.length}</span>
