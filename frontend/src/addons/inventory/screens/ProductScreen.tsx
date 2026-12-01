@@ -14,7 +14,7 @@ import { cn } from '@/core/lib/cn'
 import { useFirstVisit } from '@/core/lib/useFirstVisit'
 import { overlayFor } from '@/core/app/overlays'
 import { useRecordPager } from '@/core/app/useRecordPager'
-import { products } from '../fixtures/products'
+import { categoryNames, useCategories, useProducts } from '../hooks/useCatalog'
 import { openDocuments, stockLedger, stockSeries, todayLabel, type StockWindow } from '../fixtures/stock'
 
 const WINDOWS = [
@@ -26,11 +26,14 @@ const WINDOWS = [
 export function ProductScreen() {
   const { sku } = useParams()
   const [range, setRange] = useState<StockWindow>('60D')
-  const product = products.find((item) => item.sku === sku)
+  const products = useProducts()
+  const categories = useCategories()
+  const names = useMemo(() => categoryNames(categories.items), [categories.items])
+  const product = products.items.find((item) => item.sku === sku)
   const fresh = useFirstVisit(`inventory/product/${sku}`)
 
   useRecordPager(
-    products,
+    products.items,
     (row) => row.sku === sku,
     (row) => `/inventory/products/${row.sku}`,
     'product',
@@ -51,38 +54,92 @@ export function ProductScreen() {
     return history as StockPoint[]
   }, [range, overlay])
 
-  if (!product) {
-    return <EmptyState title="No such product" detail={`Nothing in the catalog matches ${sku}.`} />
+  const actions = (
+    <ActionBar
+      preview={
+        product && (
+          <span>
+            Unit cost <Figure value={product.unit_cost} places={4} tone="muted" /> · avg cost{' '}
+            <Figure value={product.average_cost} places={4} tone="muted" /> · safety{' '}
+            <Figure value={String(product.safety_stock_threshold)} kind="quantity" tone="muted" />
+          </span>
+        )
+      }
+    >
+      <Button shortcut="A" unwired>
+        Adjust
+      </Button>
+      <Button variant="primary" shortcut="R" unwired>
+        Reorder
+      </Button>
+    </ActionBar>
+  )
+
+  if (products.error) {
+    return (
+      <div className="mx-auto max-w-6xl pb-16">
+        <PageHeader title={sku ?? ''} />
+        <p role="alert" className="py-4 text-base text-negative">
+          {products.error}
+        </p>
+        {actions}
+      </div>
+    )
   }
 
-  const belowSafety = Number(product.onHand) < Number(product.safetyStock)
+  if (products.loading) {
+    return (
+      <div className="mx-auto max-w-6xl pb-16">
+        <PageHeader title={sku ?? ''} />
+        <p role="status" className="py-4 text-base text-ink-muted">
+          Loading product…
+        </p>
+        {actions}
+      </div>
+    )
+  }
+
+  if (!product) {
+    return (
+      <div className="mx-auto max-w-6xl pb-16">
+        <PageHeader title={sku ?? ''} />
+        <EmptyState
+          title="No product with this SKU"
+          detail={`Nothing in this organization's catalog is filed under ${sku}.`}
+        />
+        {actions}
+      </div>
+    )
+  }
+
+  const safetyStock = String(product.safety_stock_threshold)
+  const category = names.get(product.category_id)
 
   return (
     <div className={cn(fresh && 'rise', 'mx-auto max-w-6xl pb-16')}>
       <PageHeader
         title={product.name}
-        meta={<span className="figure text-md text-ink-muted">{product.sku}</span>}
+        meta={
+          <span className="text-md text-ink-muted">
+            <span className="figure">{product.sku}</span>
+            {category && <span> · {category}</span>}
+          </span>
+        }
       />
 
       <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-6 border-y border-line py-6 sm:grid-cols-6">
-        <StatTile
-          label="On hand"
-          value={product.onHand}
-          kind="quantity"
-          tone={belowSafety ? 'negative' : 'default'}
-          detail={belowSafety ? `below safety ${product.safetyStock}` : 'above safety stock'}
-        />
-        <StatTile label="Committed" value={product.committed} kind="quantity" detail="confirmed orders" />
-        <StatTile label="Available" value={product.available} kind="quantity" detail="on hand − committed" />
-        <StatTile label="Incoming" value={product.incoming} kind="quantity" detail="PO-0214 · Sep 28" />
-        <StatTile label="Moving avg cost" value={product.avgCost} places={4} detail="updated Sep 12" />
-        <StatTile label="Unit price" value={product.unitPrice} detail="50.7% margin" />
+        <StatTile label="On hand" value={null} detail={`safety stock ${safetyStock}`} />
+        <StatTile label="Committed" value={null} detail="confirmed orders" />
+        <StatTile label="Available" value={null} detail="on hand − committed" />
+        <StatTile label="Incoming" value={null} detail="open purchase orders" />
+        <StatTile label="Moving avg cost" value={product.average_cost} places={4} />
+        <StatTile label="Unit price" value={product.unit_price} kind="money" />
       </dl>
 
       <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-[1.5fr_1fr]">
         <ChartCard
           title={`Stock on hand · ${range}`}
-          description={`Units on hand over the last ${range}, with the forecast after today and the safety stock level`}
+          description={`Sample units on hand over the last ${range}, with the forecast after today and this product's safety stock level`}
           height={240}
           controls={
             <SegmentedControl
@@ -114,7 +171,7 @@ export function ProductScreen() {
             data={data}
             color={chartColor.current}
             format={String}
-            safetyStock={Number(product.safetyStock)}
+            safetyStock={product.safety_stock_threshold}
             safetyColor="var(--color-negative)"
             todayLabel={todayLabel}
             riskFrom={overlay?.risk?.from}
@@ -127,7 +184,7 @@ export function ProductScreen() {
         <section className="rounded-card border border-line bg-surface p-5">
           <div className="flex items-baseline justify-between">
             <h2 className="section-label">Stock ledger</h2>
-            <span className="text-micro text-ink-faint">Append-only</span>
+            <span className="text-micro text-ink-faint">Sample data</span>
           </div>
 
           <Table className="mt-3">
@@ -162,7 +219,10 @@ export function ProductScreen() {
       </div>
 
       <section className="mt-9">
-        <h2 className="section-label">Open documents for this item</h2>
+        <div className="flex items-baseline justify-between">
+          <h2 className="section-label">Open documents for this item</h2>
+          <span className="text-micro text-ink-faint">Sample data</span>
+        </div>
 
         <Table className="mt-3">
           <ColumnHeaders>
@@ -207,22 +267,7 @@ export function ProductScreen() {
         </Table>
       </section>
 
-      <ActionBar
-        preview={
-          <span>
-            On hand <Figure value={product.onHand} kind="quantity" tone="muted" /> · available{' '}
-            <Figure value={product.available} kind="quantity" tone="muted" /> · safety{' '}
-            <Figure value={product.safetyStock} kind="quantity" tone="muted" />
-          </span>
-        }
-      >
-        <Button shortcut="A" unwired>
-          Adjust
-        </Button>
-        <Button variant="primary" shortcut="R" unwired>
-          Reorder
-        </Button>
-      </ActionBar>
+      {actions}
     </div>
   )
 }

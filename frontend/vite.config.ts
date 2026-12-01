@@ -22,6 +22,12 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy,
+      fs: {
+        allow: [
+          fileURLToPath(new URL('.', import.meta.url)),
+          fileURLToPath(new URL('../backend/app/addons', import.meta.url)),
+        ],
+      },
     },
     preview: {
       proxy,

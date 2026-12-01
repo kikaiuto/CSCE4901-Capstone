@@ -11,7 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.inventory import repository
 from app.addons.inventory.health import InventoryHealth, calculate_inventory_health
-from app.addons.inventory.models import InventoryLedger, Product, StockReservation
+from app.addons.inventory.models import (
+    InventoryLedger,
+    Product,
+    ProductCategory,
+    StockReservation,
+)
 from app.addons.inventory.schemas import ProductCreateRequest
 from app.core.contracts.accounting import AccountType
 from app.core.contracts.common import DocumentRef
@@ -108,6 +113,15 @@ def _is_duplicate_sku_error(exc: IntegrityError) -> bool:
         return True
 
     return False
+
+
+async def list_categories(
+    session: AsyncSession,
+    organization_id: UUID,
+) -> list[ProductCategory]:
+    """Return product categories belonging to the current organization."""
+
+    return await repository.list_categories(session=session, organization_id=organization_id)
 
 
 async def list_products(

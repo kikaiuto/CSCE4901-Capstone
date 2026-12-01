@@ -1,4 +1,3 @@
-
 """Tenant-protected inventory product API endpoints."""
 
 from typing import Annotated
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.addons.inventory import service
 from app.addons.inventory.permissions import CREATE_PRODUCTS, READ_PRODUCTS
 from app.addons.inventory.schemas import (
+    CategoryResponse,
     InventoryHealthResponse,
     ProductCreateRequest,
     ProductResponse,
@@ -36,6 +36,21 @@ async def _inventory_dashboard_metric(
 
 # Register the provider once when the Inventory addon loads.
 register_dashboard_metric("inventory", _inventory_dashboard_metric)
+
+
+@router.get("/categories", response_model=list[CategoryResponse])
+async def list_categories_route(
+    ctx: Annotated[TenantContext, Depends(READ_PRODUCTS)],
+    session: Annotated[AsyncSession, Depends(get_tenant_session, scope="function")],
+) -> list[CategoryResponse]:
+    """List product categories belonging to the authenticated organization."""
+
+    categories = await service.list_categories(
+        session=session,
+        organization_id=ctx.organization_id,
+    )
+
+    return [CategoryResponse.model_validate(category) for category in categories]
 
 
 @router.get("/products", response_model=list[ProductResponse])
