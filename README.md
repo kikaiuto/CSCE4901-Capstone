@@ -57,6 +57,9 @@ Further reading:
 - [`docs/sprint1-foundation-integration.md`](docs/sprint1-foundation-integration.md): integration decisions, request flow, and validation
 - [`docs/requirements/traceability.md`](docs/requirements/traceability.md): which
   addon owns each requirement
+- [`docs/sponsor-access-readiness.md`](docs/sponsor-access-readiness.md): what is
+  ready for the Gemini API and Codex before access arrives
+- [`AGENTS.md`](AGENTS.md): the project rules every coding agent reads
 
 ## Prerequisites
 
