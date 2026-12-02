@@ -1,6 +1,6 @@
 """Integration tests for the tenant-scoped inventory ledger API."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -144,7 +144,7 @@ async def test_ledger_returns_real_stock_movements(client, sessions, tenants):
 
 async def test_ledger_returns_newest_movements_first(client, sessions, tenants):
     first, _ = tenants
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with sessions() as session:
         bind_session(session, first.organization_id)
@@ -195,7 +195,7 @@ async def test_ledger_returns_newest_movements_first(client, sessions, tenants):
 
 async def test_ledger_respects_limit(client, sessions, tenants):
     first, _ = tenants
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     async with sessions() as session:
         bind_session(session, first.organization_id)
