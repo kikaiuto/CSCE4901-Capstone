@@ -2,12 +2,17 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.base import service
 from app.addons.base.permissions import VIEW_PEOPLE
-from app.addons.base.schemas import CurrentUserResponse, LoginRequest, TokenResponse
+from app.addons.base.schemas import (
+    CreateOrganizationRequest,
+    CurrentUserResponse,
+    LoginRequest,
+    TokenResponse,
+)
 from app.core.contracts import bind
 from app.core.contracts.identity import IdentityContract
 from app.core.db import get_session
@@ -27,6 +32,16 @@ async def login_route(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> TokenResponse:
     return await service.login(payload, session)
+
+
+@public_router.post(
+    "/organizations", response_model=TokenResponse, status_code=status.HTTP_201_CREATED
+)
+async def create_organization_route(
+    payload: CreateOrganizationRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TokenResponse:
+    return await service.create_organization(payload, session)
 
 
 @router.get("/auth/me", response_model=CurrentUserResponse)
