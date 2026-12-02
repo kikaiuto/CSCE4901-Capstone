@@ -158,16 +158,3 @@ export const orderDetails: Record<string, OrderDetail> = {
     problems: [],
   },
 }
-
-export const orderTotals = {
-  count: 48,
-  value: '28640.25',
-}
-
-export const statusCounts: Record<OrderStatus | 'all', number> = {
-  all: 48,
-  draft: 6,
-  confirmed: 11,
-  fulfilled: 29,
-  cancelled: 2,
-}

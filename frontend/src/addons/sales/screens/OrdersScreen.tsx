@@ -15,33 +15,47 @@ import { useSelection } from '@/core/lib/useSelection'
 import { cn } from '@/core/lib/cn'
 import { useFirstVisit } from '@/core/lib/useFirstVisit'
 import { countOf } from '@/core/lib/text'
-import { orderTotals, salesOrders, statusCounts, type OrderStatus } from '@/addons/sales/fixtures/orders'
-import { customers } from '@/addons/sales/fixtures/customers'
+import type { OrderStatus } from '@/addons/sales/fixtures/orders'
+import {
+  countByStatus,
+  customerNames,
+  orderReference,
+  statusOf,
+  useCustomers,
+  useOrders,
+} from '@/addons/sales/hooks/useOrders'
 import { SALES_SECTIONS } from '@/addons/sales/sections'
-
-const customerIds: Record<string, string> = Object.fromEntries(
-  customers.map((customer) => [customer.name, customer.id]),
-)
 
 type Filter = OrderStatus | 'all'
 
-const TABS: readonly TabItem<Filter>[] = [
-  { id: 'all', label: 'All', count: statusCounts.all },
-  { id: 'draft', label: 'Draft', count: statusCounts.draft },
-  { id: 'confirmed', label: 'Confirmed', count: statusCounts.confirmed },
-  { id: 'fulfilled', label: 'Fulfilled', count: statusCounts.fulfilled },
-  { id: 'cancelled', label: 'Cancelled', count: statusCounts.cancelled },
+const LABELS: readonly [Filter, string][] = [
+  ['all', 'All'],
+  ['draft', 'Draft'],
+  ['confirmed', 'Confirmed'],
+  ['fulfilled', 'Fulfilled'],
+  ['cancelled', 'Cancelled'],
 ]
 
 export function OrdersScreen() {
   const [filter, setFilter] = useState<Filter>('all')
+  const orders = useOrders()
+  const customers = useCustomers()
+  const names = useMemo(() => customerNames(customers.items), [customers.items])
+  const counts = useMemo(() => countByStatus(orders.items), [orders.items])
+
+  const tabs: TabItem<Filter>[] = LABELS.map(([id, label]) => ({
+    id,
+    label,
+    count: orders.loading || orders.error ? undefined : counts[id],
+  }))
 
   const rows = useMemo(
-    () => (filter === 'all' ? salesOrders : salesOrders.filter((order) => order.status === filter)),
-    [filter],
+    () =>
+      filter === 'all' ? orders.items : orders.items.filter((order) => statusOf(order) === filter),
+    [filter, orders.items],
   )
 
-  const ids = useMemo(() => rows.map((order) => order.id), [rows])
+  const ids = useMemo(() => rows.map((order) => order.order_id), [rows])
   const selection = useSelection(ids)
   const fresh = useFirstVisit('sales/orders')
 
@@ -58,7 +72,7 @@ export function OrdersScreen() {
 
       <SectionNav label="Sales sections" items={SALES_SECTIONS} className="mt-5" />
 
-      <Tabs items={TABS} active={filter} onChange={setFilter} className="mt-6" />
+      <Tabs items={tabs} active={filter} onChange={setFilter} className="mt-6" />
 
       <div className="flex items-center gap-2.5 py-4">
         <SelectShell value="Last 30 days" unwired />
@@ -74,10 +88,9 @@ export function OrdersScreen() {
         </button>
 
         <div className="ml-auto flex items-center gap-3">
-          <p className="text-base text-ink-muted">
-            {countOf(orderTotals.count, 'order')} ·{' '}
-            <Figure value={orderTotals.value} kind="money" tone="muted" />
-          </p>
+          {!orders.loading && !orders.error && (
+            <p className="text-base text-ink-muted">{countOf(rows.length, 'order')}</p>
+          )}
           <SelectShell value="Columns" unwired />
           <Button unwired>Export</Button>
         </div>
@@ -93,7 +106,7 @@ export function OrdersScreen() {
               label="Select every order"
             />
           </Th>
-          <Th>Number</Th>
+          <Th>Order</Th>
           <Th>Customer</Th>
           <Th>Date</Th>
           <Th align="right">Total</Th>
@@ -101,46 +114,44 @@ export function OrdersScreen() {
         </ColumnHeaders>
 
         <TBody>
-          {rows.map((order) => (
-            <Tr key={order.id} selected={selection.isSelected(order.id)}>
-              <Td className="pl-4">
-                <Checkbox
-                  checked={selection.isSelected(order.id)}
-                  onChange={() => selection.toggle(order.id)}
-                  label={`Select ${order.number}`}
-                />
-              </Td>
-              <Td>
-                <Link
-                  to={`/sales/orders/${order.number}`}
-                  className="figure text-accent hover:underline"
-                >
-                  {order.number}
-                </Link>
-              </Td>
-              <Td>
-                {customerIds[order.customer] ? (
+          {rows.map((order) => {
+            const reference = orderReference(order)
+            return (
+              <Tr key={order.order_id} selected={selection.isSelected(order.order_id)}>
+                <Td className="pl-4">
+                  <Checkbox
+                    checked={selection.isSelected(order.order_id)}
+                    onChange={() => selection.toggle(order.order_id)}
+                    label={`Select ${reference}`}
+                  />
+                </Td>
+                <Td>
                   <Link
-                    to={`/sales/customers/${customerIds[order.customer]}`}
-                    className="hover:text-accent hover:underline"
+                    to={`/sales/orders/${order.order_id}`}
+                    className="figure text-accent hover:underline"
                   >
-                    {order.customer}
+                    {reference}
                   </Link>
-                ) : (
-                  order.customer
-                )}
-              </Td>
-              <Td>
-                <span className="figure text-ink-muted">{order.date}</span>
-              </Td>
-              <Td align="right">
-                <Figure value={order.total} />
-              </Td>
-              <Td className="pl-6">
-                <StatusPill status={order.status} />
-              </Td>
-            </Tr>
-          ))}
+                </Td>
+                <Td>
+                  {names.get(order.customer_id) ?? (
+                    <span aria-label="Customer not found" className="text-ink-faint">
+                      —
+                    </span>
+                  )}
+                </Td>
+                <Td>
+                  <span className="figure text-ink-muted">{order.created_at.slice(0, 10)}</span>
+                </Td>
+                <Td align="right">
+                  <Figure value={order.order_total} />
+                </Td>
+                <Td className="pl-6">
+                  <StatusPill status={statusOf(order)} />
+                </Td>
+              </Tr>
+            )
+          })}
         </TBody>
       </Table>
 
