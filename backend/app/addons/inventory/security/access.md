@@ -15,15 +15,14 @@ isolation and the permissions assigned to the authenticated user.
 
 ## Product Permissions
 
-`READ_PRODUCTS` controls access to the product-list, product-detail,
-and category-list endpoints.
+`READ_PRODUCTS` controls access to product-list and
+product-detail endpoints.
 
 `CREATE_PRODUCTS` controls access to the product-creation endpoint.
 
 | Action | Owner | Admin | Sales | Inventory | Purchasing | Accounting |
 | --- | --- | --- | --- | --- | --- | --- |
 | Read organization products | Yes | Yes | Yes | Yes | Yes | No |
-| Read organization categories | Yes | Yes | Yes | Yes | Yes | No |
 | Create product | Yes | Yes | No | Yes | No | No |
 
 ## Read Product Access
@@ -92,3 +91,25 @@ and other inventory write operations are not yet implemented.
 
 These operations will require separate permission policies
 and appropriate tenant-isolation checks before implementation.
+
+### Inventory Ledger API
+
+Endpoint: `GET /api/inventory/products/{product_id}/ledger`
+
+Allowed roles:
+- Owner
+- Admin
+- Sales
+- Inventory
+- Purchasing
+
+Denied role:
+- Accounting
+
+Authentication is required.
+
+The endpoint is read-only and returns inventory movement
+records only for products belonging to the authenticated
+organization.
+
+An unknown or cross-tenant product returns HTTP 404.
