@@ -28,3 +28,22 @@ async def test_signed_token_cannot_mix_a_user_and_another_organization(client, t
     )
     response = await client.get("/api/base/users", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
+
+
+async def test_a_new_owner_cannot_read_another_organization(client, tenants):
+    first, _ = tenants
+    created = await client.post(
+        "/api/base/organizations",
+        json={
+            "organization_name": "Birchwood Supply",
+            "full_name": "Ada Birch",
+            "email": "ada@birchwood.test",
+            "password": "birchwood-password",
+        },
+    )
+    headers = {"Authorization": f"Bearer {created.json()['access_token']}"}
+    people = await client.get("/api/base/users", headers=headers)
+    assert people.status_code == 200
+    assert [row["email"] for row in people.json()] == ["ada@birchwood.test"]
+    product = await client.get(f"/api/inventory/products/{first.product_id}", headers=headers)
+    assert product.status_code == 404
