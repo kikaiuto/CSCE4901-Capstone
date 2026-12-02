@@ -1,12 +1,15 @@
 """Tenant-scoped user lookups for the base addon."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from uuid import UUID
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.base.models import Organization, Role, User
+from app.core.tenancy import bind_session
+
+ORGANIZATION_NAME_INDEX = "uq_organizations_name"
 
 UserRow = tuple[User, str, str]
 """A user with its role name and its organization name."""
@@ -59,3 +62,36 @@ async def find_user_by_id(
     )
     row = (await session.execute(stmt)).one_or_none()
     return (row[0], row[1], row[2]) if row else None
+
+
+async def organization_name_taken(session: AsyncSession, name: str) -> bool:
+    stmt = select(Organization.organization_id).where(func.lower(Organization.name) == name.lower())
+    return (await session.execute(stmt.limit(1))).first() is not None
+
+
+async def create_organization(
+    session: AsyncSession,
+    *,
+    name: str,
+    role_names: Sequence[str],
+    owner_role: str,
+    email: str,
+    full_name: str,
+    password_hash: str,
+) -> User:
+    organization = Organization(name=name)
+    session.add(organization)
+    await session.flush()
+    bind_session(session, organization.organization_id)
+    roles = {role_name: Role(name=role_name) for role_name in role_names}
+    session.add_all(roles.values())
+    await session.flush()
+    owner = User(
+        role_id=roles[owner_role].role_id,
+        email=email,
+        full_name=full_name,
+        password_hash=password_hash,
+    )
+    session.add(owner)
+    await session.flush()
+    return owner
