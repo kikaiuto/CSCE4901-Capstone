@@ -1,0 +1,160 @@
+erDiagram
+    organizations ||--o{ roles : "has"
+    organizations ||--o{ users : "has"
+    roles ||--o{ users : "assigned to"
+
+    chart_of_accounts ||--o{ journal_entry_lines : "posted to"
+    journal_entries ||--|{ journal_entry_lines : "contains"
+
+    product_categories ||--o{ products : "groups"
+    chart_of_accounts ||--o{ products : "asset and revenue account"
+    products ||--o{ inventory_ledger : "stock movements"
+    users |o--o{ inventory_ledger : "made by"
+    products ||--o{ stock_reservations : "held for orders"
+    users |o--o{ stock_reservations : "made by"
+
+    suppliers ||--o{ purchase_orders : "receives"
+    purchase_orders ||--|{ purchase_order_lines : "contains"
+    products ||--o{ purchase_order_lines : "ordered"
+
+    customers ||--o{ sales_orders : "places"
+    sales_orders ||--|{ sales_order_lines : "contains"
+    products ||--o{ sales_order_lines : "sold"
+
+    organizations {
+        uuid organization_id PK
+        string name
+        datetime created_at
+    }
+    roles {
+        uuid role_id PK
+        uuid organization_id FK
+        string name "unique per organization"
+    }
+    users {
+        uuid user_id PK
+        uuid organization_id FK
+        uuid role_id FK
+        string email "unique per organization"
+        string password_hash "Argon2id"
+        string full_name
+        boolean is_active
+        datetime created_at
+    }
+
+    chart_of_accounts {
+        uuid account_id PK
+        uuid organization_id FK
+        string account_code "unique per organization"
+        string account_name
+        string account_type
+    }
+    journal_entries {
+        uuid entry_id PK
+        uuid organization_id FK
+        string status "DRAFT or POSTED"
+        date entry_date
+        string source "manual or auto"
+        string description
+        datetime created_at
+    }
+    journal_entry_lines {
+        uuid line_id PK
+        uuid organization_id FK
+        uuid entry_id FK
+        uuid account_id FK
+        decimal debit "NUMERIC 15,2"
+        decimal credit "NUMERIC 15,2"
+        string memo
+    }
+
+    product_categories {
+        uuid category_id PK
+        uuid organization_id FK
+        string name "unique per organization"
+        int hierarchy_level
+    }
+    products {
+        uuid product_id PK
+        uuid organization_id FK
+        uuid category_id FK
+        uuid asset_account_id FK
+        uuid revenue_account_id FK
+        string name
+        string sku "unique per organization"
+        decimal unit_cost "NUMERIC 12,4"
+        decimal average_cost
+        decimal unit_price "NUMERIC 12,4"
+        int safety_stock_threshold
+    }
+    inventory_ledger {
+        uuid ledger_id PK
+        uuid organization_id FK
+        uuid product_id FK
+        uuid user_id FK "optional"
+        int change_quantity
+        int resulting_on_hand
+        string reference_document
+        decimal unit_cost
+        string reason
+        datetime created_at
+    }
+    stock_reservations {
+        uuid reservation_id PK
+        uuid organization_id FK
+        uuid product_id FK
+        uuid user_id FK "optional"
+        string document_kind
+        uuid document_id "the order it is held for"
+        string document_number
+        int change_quantity
+        datetime created_at
+    }
+
+    suppliers {
+        uuid supplier_id PK
+        uuid organization_id FK
+        string name
+        string supplier_terms
+        int lead_times
+    }
+    purchase_orders {
+        uuid po_id PK
+        uuid organization_id FK
+        uuid supplier_id FK
+        string status "starts as DRAFT"
+        datetime created_at
+    }
+    purchase_order_lines {
+        uuid line_id PK
+        uuid organization_id FK
+        uuid po_id FK
+        uuid product_id FK
+        int quantity
+        decimal unit_cost "NUMERIC 12,4"
+        int quantity_received
+    }
+
+    customers {
+        uuid customer_id PK
+        uuid organization_id FK
+        string name
+        string contact_details
+        string credit_status "starts as GOOD"
+    }
+    sales_orders {
+        uuid order_id PK
+        uuid organization_id FK
+        uuid customer_id FK
+        string status "starts as DRAFT"
+        decimal order_total
+        datetime created_at
+    }
+    sales_order_lines {
+        uuid line_id PK
+        uuid organization_id FK
+        uuid order_id FK
+        uuid product_id FK
+        int quantity
+        decimal line_total "NUMERIC 15,2"
+    }
