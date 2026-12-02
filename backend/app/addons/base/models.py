@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKeyConstraint,
+    Index,
     String,
     UniqueConstraint,
     Uuid,
@@ -25,6 +26,9 @@ class Organization(TenantRoot, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+Index("uq_organizations_name", func.lower(Organization.name), unique=True)
 
 
 class Role(TenantScoped, Base):
