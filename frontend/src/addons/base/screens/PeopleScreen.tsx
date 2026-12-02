@@ -1,22 +1,34 @@
-import { useMemo } from 'react'
-import { Button } from '@/core/components/ui/Button'
-import { EmptyState } from '@/core/components/ui/EmptyState'
-import { SelectShell } from '@/core/components/ui/Field'
-import { PageHeader } from '@/core/components/ui/PageHeader'
-import { StatusPill } from '@/core/components/ui/StatusPill'
-import { ColumnHeaders, Table, TBody, Td, Th, Tr } from '@/core/components/ui/Table'
-import { cn } from '@/core/lib/cn'
-import { countOf } from '@/core/lib/text'
-import { useFirstVisit } from '@/core/lib/useFirstVisit'
-import { accessAreas, accessMatrix, roleOrder, type AccessLevel } from '../fixtures/people'
-import { byRoleThenName, toPerson, usePeople } from '../hooks/usePeople'
+import { useMemo } from "react";
+import { Button } from "@/core/components/ui/Button";
+import { EmptyState } from "@/core/components/ui/EmptyState";
+import { SelectShell } from "@/core/components/ui/Field";
+import { PageHeader } from "@/core/components/ui/PageHeader";
+import { StatusPill } from "@/core/components/ui/StatusPill";
+import {
+  ColumnHeaders,
+  Table,
+  TBody,
+  Td,
+  Th,
+  Tr,
+} from "@/core/components/ui/Table";
+import { cn } from "@/core/lib/cn";
+import { countOf } from "@/core/lib/text";
+import { useFirstVisit } from "@/core/lib/useFirstVisit";
+import {
+  accessAreas,
+  accessMatrix,
+  roleOrder,
+  type AccessLevel,
+} from "../fixtures/people";
+import { byRoleThenName, toPerson, usePeople } from "../hooks/usePeople";
 
-const MARK: Record<AccessLevel, string> = { full: '●', view: '◐', none: '○' }
+const MARK: Record<AccessLevel, string> = { full: "●", view: "◐", none: "○" };
 const MARK_LABEL: Record<AccessLevel, string> = {
-  full: 'Full access',
-  view: 'View only',
-  none: 'No access',
-}
+  full: "Full access",
+  view: "View only",
+  none: "No access",
+};
 
 function AccessMatrix() {
   return (
@@ -37,17 +49,19 @@ function AccessMatrix() {
             <Tr key={role} className="hover:bg-transparent">
               <Td className="pl-0 text-ink-muted">{role}</Td>
               {accessAreas.map((area) => {
-                const level = accessMatrix[role][area]
+                const level = accessMatrix[role][area];
                 return (
                   <Td key={area} align="center">
                     <span
                       aria-label={`${role}, ${area}: ${MARK_LABEL[level]}`}
-                      className={level === 'none' ? 'text-ink-faint' : 'text-ink'}
+                      className={
+                        level === "none" ? "text-ink-faint" : "text-ink"
+                      }
                     >
                       {MARK[level]}
                     </span>
                   </Td>
-                )
+                );
               })}
             </Tr>
           ))}
@@ -55,7 +69,7 @@ function AccessMatrix() {
       </Table>
 
       <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-micro text-ink-muted">
-        {(['full', 'view', 'none'] as AccessLevel[]).map((level) => (
+        {(["full", "view", "none"] as AccessLevel[]).map((level) => (
           <li key={level} className="flex items-center gap-1.5">
             <span aria-hidden="true">{MARK[level]}</span>
             {MARK_LABEL[level]}
@@ -63,23 +77,28 @@ function AccessMatrix() {
         ))}
       </ul>
     </section>
-  )
+  );
 }
 
 export function PeopleScreen() {
-  const fresh = useFirstVisit('admin/people')
-  const users = usePeople()
-  const people = useMemo(() => users.items.map(toPerson).sort(byRoleThenName), [users.items])
-  const inactive = people.filter((person) => person.status === 'inactive').length
+  const fresh = useFirstVisit("admin/people");
+  const users = usePeople();
+  const people = useMemo(
+    () => users.items.map(toPerson).sort(byRoleThenName),
+    [users.items],
+  );
+  const inactive = people.filter(
+    (person) => person.status === "inactive",
+  ).length;
 
   return (
-    <div className={cn(fresh && 'rise', 'mx-auto max-w-6xl pb-16')}>
+    <div className={cn(fresh && "rise", "mx-auto max-w-6xl pb-16")}>
       <PageHeader
         title="People and roles"
         meta={
           !users.loading && (
             <p className="text-base text-ink-muted">
-              {countOf(people.length, 'person', 'people')}
+              {countOf(people.length, "person", "people")}
               {inactive > 0 && ` · ${inactive} inactive`}
             </p>
           )
@@ -106,7 +125,10 @@ export function PeopleScreen() {
           )}
 
           {!users.loading && !users.error && people.length === 0 && (
-            <EmptyState title="Nobody here yet" detail="Invite the first person to this workspace." />
+            <EmptyState
+              title="Nobody here yet"
+              detail="Invite the first person to this workspace."
+            />
           )}
 
           {!users.loading && people.length > 0 && (
@@ -127,7 +149,7 @@ export function PeopleScreen() {
                     <Td className="pl-3 whitespace-nowrap">{person.name}</Td>
                     <Td className="text-ink-muted">{person.email}</Td>
                     <Td>
-                      <SelectShell value={person.role ?? 'Unknown'} unwired />
+                      <SelectShell value={person.role ?? "Unknown"} unwired />
                     </Td>
                     <Td>
                       <StatusPill status={person.status} />
@@ -152,5 +174,5 @@ export function PeopleScreen() {
         <AccessMatrix />
       </div>
     </div>
-  )
+  );
 }
