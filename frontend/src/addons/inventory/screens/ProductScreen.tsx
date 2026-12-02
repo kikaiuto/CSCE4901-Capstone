@@ -14,6 +14,7 @@ import { cn } from '@/core/lib/cn'
 import { useFirstVisit } from '@/core/lib/useFirstVisit'
 import { overlayFor } from '@/core/app/overlays'
 import { useRecordPager } from '@/core/app/useRecordPager'
+import { ReorderControl } from '../components/ReorderControl'
 import { categoryNames, useCategories, useProducts } from '../hooks/useCatalog'
 import { useProductHealth } from '../hooks/useProductHealth'
 import { useStockHistory } from '../hooks/useStockHistory'
@@ -88,9 +89,7 @@ export function ProductScreen() {
       <Button shortcut="A" unwired>
         Adjust
       </Button>
-      <Button variant="primary" shortcut="R" unwired>
-        Reorder
-      </Button>
+      <ReorderControl product={product} quantity={health.record ? restock : null} />
     </ActionBar>
   )
 
