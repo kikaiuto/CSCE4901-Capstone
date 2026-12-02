@@ -35,6 +35,16 @@ describe('OrdersScreen', () => {
     expect(screen.getByText('4 orders')).toBeInTheDocument()
   })
 
+  it('counts each tab from the whole order list', async () => {
+    renderWithRouter(<OrdersScreen />)
+
+    await loaded()
+    expect(screen.getByRole('tab', { name: /^All/ })).toHaveTextContent('4')
+    for (const name of ['Draft', 'Confirmed', 'Fulfilled', 'Cancelled']) {
+      expect(screen.getByRole('tab', { name: new RegExp(name) })).toHaveTextContent('1')
+    }
+  })
+
   it('asks for the orders and the customers of the signed-in organization', async () => {
     renderWithRouter(<OrdersScreen />)
 
@@ -100,6 +110,43 @@ describe('OrdersScreen', () => {
     await userEvent.click(screen.getByRole('tab', { name: /^All/ }))
 
     expect(bodyRows()).toHaveLength(demoOrders.length)
+  })
+
+  it('says it is loading before the orders arrive', () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}))
+    renderWithRouter(<OrdersScreen />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading orders')
+    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument()
+  })
+
+  it('says what went wrong when the list cannot load', async () => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({ error: 'forbidden', message: 'Your role cannot see orders', details: {} }, 403),
+    )
+    renderWithRouter(<OrdersScreen />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role cannot see orders')
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All' })).toBeInTheDocument()
+  })
+
+  it('says there are no orders yet when the organization has none', async () => {
+    serve([], demoCustomers)
+    renderWithRouter(<OrdersScreen />)
+
+    expect(await screen.findByText('No orders yet')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^All/ })).toHaveTextContent('0')
+  })
+
+  it('says a stage is empty when no order has reached it', async () => {
+    serve(demoOrders.filter((order) => order.status !== 'FULFILLED'), demoCustomers)
+    renderWithRouter(<OrdersScreen />)
+    await screen.findByText('A3F09C1E')
+
+    await userEvent.click(screen.getByRole('tab', { name: /Fulfilled/ }))
+
+    expect(screen.getByText('No orders here')).toBeInTheDocument()
   })
 
   it('keeps the bulk bar hidden until a row is selected', async () => {
