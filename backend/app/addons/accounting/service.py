@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.accounting import repository
 from app.addons.accounting.models import ChartOfAccounts, JournalEntry, JournalEntryLine
+from app.addons.accounting.schemas import ProfitLossLine, ProfitLossResponse
 from app.core.contracts import provide
 from app.core.contracts.accounting import (
     AdjustmentValue,
@@ -149,6 +150,46 @@ async def list_accounts(session: AsyncSession, organization_id: UUID) -> list[Ch
 
 async def list_entries(session: AsyncSession, organization_id: UUID, limit: int) -> list[Row]:
     return await repository.list_entries(session, organization_id, limit)
+
+
+class InvalidDateRange(AppError):
+    status_code = 422
+    code = "invalid_date_range"
+
+    def __init__(self) -> None:
+        super().__init__("The start date must be on or before the end date")
+
+    def details(self) -> dict[str, Any]:
+        return {"field": "start"}
+
+
+async def profit_and_loss(
+    session: AsyncSession, organization_id: UUID, start: date, end: date
+) -> ProfitLossResponse:
+    if start > end:
+        raise InvalidDateRange()
+    rows = await repository.profit_and_loss_balances(session, organization_id, start, end)
+    sections: dict[str, list[ProfitLossLine]] = {"revenue": [], "expense": []}
+    for row in rows:
+        sections[row.account_type].append(
+            ProfitLossLine(
+                account_id=row.account_id,
+                account_code=row.account_code,
+                account_name=row.account_name,
+                amount=Decimal(row.amount).quantize(CENT),
+            )
+        )
+    total_revenue = sum((x.amount for x in sections["revenue"]), Decimal("0.00"))
+    total_expenses = sum((x.amount for x in sections["expense"]), Decimal("0.00"))
+    return ProfitLossResponse(
+        start=start,
+        end=end,
+        revenue=sections["revenue"],
+        expenses=sections["expense"],
+        total_revenue=total_revenue,
+        total_expenses=total_expenses,
+        net_income=total_revenue - total_expenses,
+    )
 
 
 def _money(amount: Decimal) -> Decimal:
