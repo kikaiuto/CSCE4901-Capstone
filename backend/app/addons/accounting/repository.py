@@ -1,9 +1,10 @@
 """Tenant-scoped database queries for accounting."""
 
 from collections.abc import Collection
+from datetime import date
 from uuid import UUID
 
-from sqlalchemy import Row, and_, func, select
+from sqlalchemy import Numeric, Row, and_, case, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.accounting.models import ChartOfAccounts, JournalEntry, JournalEntryLine
@@ -63,3 +64,56 @@ async def account_ids_by_code(
         ChartOfAccounts.account_code.in_(codes),
     )
     return {code: account_id for code, account_id in (await session.execute(statement)).all()}
+
+
+async def profit_and_loss_balances(
+    session: AsyncSession, organization_id: UUID, start: date, end: date
+) -> list[Row]:
+    account_type = func.lower(ChartOfAccounts.account_type)
+    amount = type_coerce(
+        func.sum(
+            case(
+                (account_type == "revenue", JournalEntryLine.credit - JournalEntryLine.debit),
+                else_=JournalEntryLine.debit - JournalEntryLine.credit,
+            )
+        ),
+        Numeric(15, 2),
+    )
+    statement = (
+        select(
+            ChartOfAccounts.account_id,
+            ChartOfAccounts.account_code,
+            ChartOfAccounts.account_name,
+            account_type.label("account_type"),
+            amount.label("amount"),
+        )
+        .join(
+            JournalEntryLine,
+            and_(
+                JournalEntryLine.organization_id == ChartOfAccounts.organization_id,
+                JournalEntryLine.account_id == ChartOfAccounts.account_id,
+            ),
+        )
+        .join(
+            JournalEntry,
+            and_(
+                JournalEntry.organization_id == JournalEntryLine.organization_id,
+                JournalEntry.entry_id == JournalEntryLine.entry_id,
+            ),
+        )
+        .where(
+            ChartOfAccounts.organization_id == organization_id,
+            JournalEntry.status == "POSTED",
+            JournalEntry.entry_date >= start,
+            JournalEntry.entry_date <= end,
+            account_type.in_(["revenue", "expense"]),
+        )
+        .group_by(
+            ChartOfAccounts.account_id,
+            ChartOfAccounts.account_code,
+            ChartOfAccounts.account_name,
+            account_type,
+        )
+        .order_by(ChartOfAccounts.account_code)
+    )
+    return list((await session.execute(statement)).all())
