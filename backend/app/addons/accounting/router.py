@@ -1,5 +1,6 @@
 """S-07 journal entry endpoints (R19)."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
@@ -11,6 +12,7 @@ from app.addons.accounting.permissions import (
     POST_JOURNAL_ENTRY,
     READ_ACCOUNTING,
     READ_CHART_OF_ACCOUNTS,
+    READ_PROFIT_AND_LOSS,
 )
 from app.addons.accounting.schemas import (
     AccountResponse,
@@ -18,6 +20,7 @@ from app.addons.accounting.schemas import (
     JournalEntrySummary,
     JournalLineOut,
     PostedEntryResponse,
+    ProfitLossResponse,
 )
 from app.core.contracts import bind
 from app.core.contracts.accounting import (
@@ -97,3 +100,13 @@ async def post_entry_route(
         total_debits=sum((x.debit for x in posted.lines), Decimal("0.00")),
         total_credits=sum((x.credit for x in posted.lines), Decimal("0.00")),
     )
+
+
+@router.get("/profit-and-loss", response_model=ProfitLossResponse)
+async def profit_and_loss_route(
+    ctx: Annotated[TenantContext, Depends(READ_PROFIT_AND_LOSS)],
+    session: Annotated[AsyncSession, Depends(get_tenant_session, scope="function")],
+    start: date,
+    end: date,
+) -> ProfitLossResponse:
+    return await service.profit_and_loss(session, ctx.organization_id, start, end)
