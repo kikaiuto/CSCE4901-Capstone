@@ -5,6 +5,9 @@ A request carrying tenant A's JWT must never read one row belonging to
 tenant B. Non-functional: NF5.
 """
 
+from datetime import date
+
+from app.addons.accounting import repository
 from app.addons.accounting.tests.test_router import URL, entry, row_counts
 
 
@@ -28,3 +31,29 @@ async def test_tenant_cannot_list_another_tenants_entries_or_accounts(client, te
         str(northstar.asset_id),
         str(northstar.revenue_id),
     }
+
+
+async def test_profit_and_loss_contains_only_the_callers_entries(client, tenants, sessions):
+    acme, northstar = tenants
+    url = "/api/accounting/profit-and-loss"
+    params = {"start": "2026-11-01", "end": "2026-11-30"}
+    assert (await client.post(URL, json=entry(acme), headers=acme.headers())).status_code == 201
+    big = entry(northstar, debit="9000.00", credit="9000.00")
+    assert (await client.post(URL, json=big, headers=northstar.headers())).status_code == 201
+
+    acme_body = (await client.get(url, params=params, headers=acme.headers())).json()
+    assert [(x["account_id"], x["amount"]) for x in acme_body["revenue"]] == [
+        (str(acme.revenue_id), "250.00")
+    ]
+    assert acme_body["total_revenue"] == "250.00"
+
+    north_body = (await client.get(url, params=params, headers=northstar.headers())).json()
+    assert [(x["account_id"], x["amount"]) for x in north_body["revenue"]] == [
+        (str(northstar.revenue_id), "9000.00")
+    ]
+
+    async with sessions() as session:
+        rows = await repository.profit_and_loss_balances(
+            session, acme.organization_id, date(2026, 11, 1), date(2026, 11, 30)
+        )
+    assert [(row.account_id, row.amount) for row in rows] == [(acme.revenue_id, 250)]
