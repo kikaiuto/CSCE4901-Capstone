@@ -64,3 +64,20 @@ class PostedEntryResponse(BaseModel):
     lines: list[JournalLineOut]
     total_debits: Decimal
     total_credits: Decimal
+
+
+class ProfitLossLine(BaseModel):
+    account_id: UUID
+    account_code: str
+    account_name: str
+    amount: Decimal
+
+
+class ProfitLossResponse(BaseModel):
+    start: date
+    end: date
+    revenue: list[ProfitLossLine]
+    expenses: list[ProfitLossLine]
+    total_revenue: Decimal
+    total_expenses: Decimal
+    net_income: Decimal

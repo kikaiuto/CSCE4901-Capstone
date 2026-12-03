@@ -27,6 +27,7 @@ export const manifest: AddonManifest = {
       path: '/inventory/products/:sku',
       crumb: (params) => params.sku ?? '',
       view: 'record',
+      writes: ['Reorder'],
       example: '/inventory/products/LAP-01',
       load: () => import('./screens/ProductScreen').then((m) => m.ProductScreen),
     },

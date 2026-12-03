@@ -1,5 +1,6 @@
 """Pydantic schemas for inventory API requests and responses."""
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -69,3 +70,18 @@ class InventoryHealthResponse(BaseModel):
     safety_stock_threshold: int
     status: StockStatus
     suggested_restock_quantity: int
+
+
+class LedgerRowResponse(BaseModel):
+    """Response schema for an inventory ledger movement."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    ledger_id: UUID
+    product_id: UUID
+    change_quantity: int
+    resulting_on_hand: int
+    unit_cost: Decimal
+    reference_document: str | None
+    user_id: UUID | None
+    created_at: datetime
