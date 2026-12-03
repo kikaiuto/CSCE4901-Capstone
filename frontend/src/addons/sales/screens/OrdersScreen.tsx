@@ -1,52 +1,80 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { Button } from '@/core/components/ui/Button'
-import { EmptyState } from '@/core/components/ui/EmptyState'
-import { PageHeader } from '@/core/components/ui/PageHeader'
-import { BulkAction, BulkBar } from '@/core/components/ui/BulkBar'
-import { Checkbox } from '@/core/components/ui/Checkbox'
-import { Figure } from '@/core/components/ui/Figure'
-import { SelectShell } from '@/core/components/ui/Field'
-import { SectionNav } from '@/core/components/ui/SectionNav'
-import { StatusPill } from '@/core/components/ui/StatusPill'
-import { ColumnHeaders, Table, TBody, Td, Th, Tr } from '@/core/components/ui/Table'
-import { Tabs, type TabItem } from '@/core/components/ui/Tabs'
-import { useSelection } from '@/core/lib/useSelection'
-import { cn } from '@/core/lib/cn'
-import { useFirstVisit } from '@/core/lib/useFirstVisit'
-import { countOf } from '@/core/lib/text'
-import { orderTotals, salesOrders, statusCounts, type OrderStatus } from '@/addons/sales/fixtures/orders'
-import { customers } from '@/addons/sales/fixtures/customers'
-import { SALES_SECTIONS } from '@/addons/sales/sections'
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
+import { Button } from "@/core/components/ui/Button";
+import { EmptyState } from "@/core/components/ui/EmptyState";
+import { PageHeader } from "@/core/components/ui/PageHeader";
+import { BulkAction, BulkBar } from "@/core/components/ui/BulkBar";
+import { Checkbox } from "@/core/components/ui/Checkbox";
+import { Figure } from "@/core/components/ui/Figure";
+import { SelectShell } from "@/core/components/ui/Field";
+import { SectionNav } from "@/core/components/ui/SectionNav";
+import { StatusPill } from "@/core/components/ui/StatusPill";
+import {
+  ColumnHeaders,
+  Table,
+  TBody,
+  Td,
+  Th,
+  Tr,
+} from "@/core/components/ui/Table";
+import { Tabs, type TabItem } from "@/core/components/ui/Tabs";
+import { useSelection } from "@/core/lib/useSelection";
+import { cn } from "@/core/lib/cn";
+import { useFirstVisit } from "@/core/lib/useFirstVisit";
+import { countOf } from "@/core/lib/text";
+import type { OrderStatus } from "@/addons/sales/fixtures/orders";
+import {
+  countByStatus,
+  customerNames,
+  orderReference,
+  statusOf,
+  useCustomers,
+  useOrders,
+} from "@/addons/sales/hooks/useOrders";
+import { SALES_SECTIONS } from "@/addons/sales/sections";
 
-const customerIds: Record<string, string> = Object.fromEntries(
-  customers.map((customer) => [customer.name, customer.id]),
-)
+type Filter = OrderStatus | "all";
 
-type Filter = OrderStatus | 'all'
-
-const TABS: readonly TabItem<Filter>[] = [
-  { id: 'all', label: 'All', count: statusCounts.all },
-  { id: 'draft', label: 'Draft', count: statusCounts.draft },
-  { id: 'confirmed', label: 'Confirmed', count: statusCounts.confirmed },
-  { id: 'fulfilled', label: 'Fulfilled', count: statusCounts.fulfilled },
-  { id: 'cancelled', label: 'Cancelled', count: statusCounts.cancelled },
-]
+const LABELS: readonly [Filter, string][] = [
+  ["all", "All"],
+  ["draft", "Draft"],
+  ["confirmed", "Confirmed"],
+  ["fulfilled", "Fulfilled"],
+  ["cancelled", "Cancelled"],
+];
 
 export function OrdersScreen() {
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>("all");
+  const orders = useOrders();
+  const customers = useCustomers();
+  const names = useMemo(
+    () => customerNames(customers.items),
+    [customers.items],
+  );
+  const counts = useMemo(() => countByStatus(orders.items), [orders.items]);
+
+  const ready = !orders.loading && !orders.error;
+
+  const tabs: TabItem<Filter>[] = LABELS.map(([id, label]) => ({
+    id,
+    label,
+    count: ready ? counts[id] : undefined,
+  }));
 
   const rows = useMemo(
-    () => (filter === 'all' ? salesOrders : salesOrders.filter((order) => order.status === filter)),
-    [filter],
-  )
+    () =>
+      filter === "all"
+        ? orders.items
+        : orders.items.filter((order) => statusOf(order) === filter),
+    [filter, orders.items],
+  );
 
-  const ids = useMemo(() => rows.map((order) => order.id), [rows])
-  const selection = useSelection(ids)
-  const fresh = useFirstVisit('sales/orders')
+  const ids = useMemo(() => rows.map((order) => order.order_id), [rows]);
+  const selection = useSelection(ids);
+  const fresh = useFirstVisit("sales/orders");
 
   return (
-    <div className={cn(fresh && 'rise', 'mx-auto max-w-6xl pb-24')}>
+    <div className={cn(fresh && "rise", "mx-auto max-w-6xl pb-24")}>
       <PageHeader
         title="Orders"
         actions={
@@ -56,9 +84,18 @@ export function OrdersScreen() {
         }
       />
 
-      <SectionNav label="Sales sections" items={SALES_SECTIONS} className="mt-5" />
+      <SectionNav
+        label="Sales sections"
+        items={SALES_SECTIONS}
+        className="mt-5"
+      />
 
-      <Tabs items={TABS} active={filter} onChange={setFilter} className="mt-6" />
+      <Tabs
+        items={tabs}
+        active={filter}
+        onChange={setFilter}
+        className="mt-6"
+      />
 
       <div className="flex items-center gap-2.5 py-4">
         <SelectShell value="Last 30 days" unwired />
@@ -74,78 +111,109 @@ export function OrdersScreen() {
         </button>
 
         <div className="ml-auto flex items-center gap-3">
-          <p className="text-base text-ink-muted">
-            {countOf(orderTotals.count, 'order')} ·{' '}
-            <Figure value={orderTotals.value} kind="money" tone="muted" />
-          </p>
+          {ready && (
+            <p className="text-base text-ink-muted">
+              {countOf(rows.length, "order")}
+            </p>
+          )}
           <SelectShell value="Columns" unwired />
           <Button unwired>Export</Button>
         </div>
       </div>
 
-      <Table>
-        <ColumnHeaders>
-          <Th className="w-10 pl-4">
-            <Checkbox
-              checked={selection.allSelected}
-              indeterminate={selection.someSelected}
-              onChange={selection.toggleAll}
-              label="Select every order"
-            />
-          </Th>
-          <Th>Number</Th>
-          <Th>Customer</Th>
-          <Th>Date</Th>
-          <Th align="right">Total</Th>
-          <Th className="w-32 pl-6">Status</Th>
-        </ColumnHeaders>
+      {orders.error && (
+        <p role="alert" className="mb-4 text-base text-negative">
+          {orders.error}
+        </p>
+      )}
 
-        <TBody>
-          {rows.map((order) => (
-            <Tr key={order.id} selected={selection.isSelected(order.id)}>
-              <Td className="pl-4">
-                <Checkbox
-                  checked={selection.isSelected(order.id)}
-                  onChange={() => selection.toggle(order.id)}
-                  label={`Select ${order.number}`}
-                />
-              </Td>
-              <Td>
-                <Link
-                  to={`/sales/orders/${order.number}`}
-                  className="figure text-accent hover:underline"
+      {orders.loading && (
+        <p role="status" className="py-4 text-base text-ink-muted">
+          Loading orders…
+        </p>
+      )}
+
+      {ready && (
+        <Table>
+          <ColumnHeaders>
+            <Th className="w-10 pl-4">
+              <Checkbox
+                checked={selection.allSelected}
+                indeterminate={selection.someSelected}
+                onChange={selection.toggleAll}
+                label="Select every order"
+              />
+            </Th>
+            <Th>Order</Th>
+            <Th>Customer</Th>
+            <Th>Date</Th>
+            <Th align="right">Total</Th>
+            <Th className="w-32 pl-6">Status</Th>
+          </ColumnHeaders>
+
+          <TBody>
+            {rows.map((order) => {
+              const reference = orderReference(order);
+              return (
+                <Tr
+                  key={order.order_id}
+                  selected={selection.isSelected(order.order_id)}
                 >
-                  {order.number}
-                </Link>
-              </Td>
-              <Td>
-                {customerIds[order.customer] ? (
-                  <Link
-                    to={`/sales/customers/${customerIds[order.customer]}`}
-                    className="hover:text-accent hover:underline"
-                  >
-                    {order.customer}
-                  </Link>
-                ) : (
-                  order.customer
-                )}
-              </Td>
-              <Td>
-                <span className="figure text-ink-muted">{order.date}</span>
-              </Td>
-              <Td align="right">
-                <Figure value={order.total} />
-              </Td>
-              <Td className="pl-6">
-                <StatusPill status={order.status} />
-              </Td>
-            </Tr>
-          ))}
-        </TBody>
-      </Table>
+                  <Td className="pl-4">
+                    <Checkbox
+                      checked={selection.isSelected(order.order_id)}
+                      onChange={() => selection.toggle(order.order_id)}
+                      label={`Select ${reference}`}
+                    />
+                  </Td>
+                  <Td>
+                    <Link
+                      to={`/sales/orders/${order.order_id}`}
+                      className="figure text-accent hover:underline"
+                    >
+                      {reference}
+                    </Link>
+                  </Td>
+                  <Td>
+                    {names.get(order.customer_id) ?? (
+                      <span
+                        aria-label="Customer not found"
+                        className="text-ink-faint"
+                      >
+                        —
+                      </span>
+                    )}
+                  </Td>
+                  <Td>
+                    <span className="figure text-ink-muted">
+                      {order.created_at.slice(0, 10)}
+                    </span>
+                  </Td>
+                  <Td align="right">
+                    <Figure value={order.order_total} />
+                  </Td>
+                  <Td className="pl-6">
+                    <StatusPill status={statusOf(order)} />
+                  </Td>
+                </Tr>
+              );
+            })}
+          </TBody>
+        </Table>
+      )}
 
-      {rows.length === 0 && (
-        <EmptyState title="No orders here" detail="Nothing matches this stage." />
+      {ready && orders.items.length === 0 && (
+        <EmptyState
+          title="No orders yet"
+          detail="Orders for this organization will appear here once one is created."
+        />
+      )}
+
+      {ready && orders.items.length > 0 && rows.length === 0 && (
+        <EmptyState
+          title="No orders here"
+          detail="Nothing matches this stage."
+        />
       )}
 
       <BulkBar count={selection.count} onDismiss={selection.clear}>
@@ -154,5 +222,5 @@ export function OrdersScreen() {
         <BulkAction unwired>Export</BulkAction>
       </BulkBar>
     </div>
-  )
+  );
 }

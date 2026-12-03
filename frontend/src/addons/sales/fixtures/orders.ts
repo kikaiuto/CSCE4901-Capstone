@@ -1,5 +1,63 @@
 export type OrderStatus = 'draft' | 'confirmed' | 'fulfilled' | 'cancelled'
 
+export type ApiOrderStatus = 'DRAFT' | 'CONFIRMED' | 'FULFILLED' | 'CANCELLED'
+
+export interface OrderLineResponse {
+  line_id: string
+  product_id: string
+  quantity: number
+  line_total: string
+}
+
+export interface OrderResponse {
+  order_id: string
+  customer_id: string
+  status: ApiOrderStatus
+  created_at: string
+  lines: OrderLineResponse[]
+  subtotal: string
+  tax: string
+  order_total: string
+}
+
+export interface CustomerResponse {
+  customer_id: string
+  name: string
+  contact_details: string | null
+  credit_status: string
+}
+
+export const demoCustomers: CustomerResponse[] = [
+  { customer_id: 'c1a2b3c4-0000-4000-8000-000000000001', name: 'Riverside Hardware', contact_details: null, credit_status: 'active' },
+  { customer_id: 'c1a2b3c4-0000-4000-8000-000000000002', name: 'Blue Oak Builders', contact_details: null, credit_status: 'active' },
+]
+
+function demoOrder(
+  order_id: string,
+  customer: number,
+  status: ApiOrderStatus,
+  created_at: string,
+  order_total: string,
+): OrderResponse {
+  return {
+    order_id,
+    customer_id: demoCustomers[customer].customer_id,
+    status,
+    created_at,
+    lines: [],
+    subtotal: order_total,
+    tax: '0.00',
+    order_total,
+  }
+}
+
+export const demoOrders: OrderResponse[] = [
+  demoOrder('a3f09c1e-5b7d-4c2a-9e10-000000000004', 0, 'DRAFT', '2026-09-25T10:12:00Z', '317.50'),
+  demoOrder('7b2e4d90-1c3a-4f8e-8d21-000000000003', 1, 'CONFIRMED', '2026-09-24T09:30:00Z', '2140.00'),
+  demoOrder('e81c5f27-9a4b-4d6e-b3f2-000000000002', 0, 'FULFILLED', '2026-09-23T16:05:00Z', '1512.00'),
+  demoOrder('4d6a8b13-2e5f-4a7c-9c84-000000000001', 1, 'CANCELLED', '2026-09-21T11:48:00Z', '2902.75'),
+]
+
 export interface SalesOrder {
   id: string
   number: string
@@ -99,17 +157,4 @@ export const orderDetails: Record<string, OrderDetail> = {
     ],
     problems: [],
   },
-}
-
-export const orderTotals = {
-  count: 48,
-  value: '28640.25',
-}
-
-export const statusCounts: Record<OrderStatus | 'all', number> = {
-  all: 48,
-  draft: 6,
-  confirmed: 11,
-  fulfilled: 29,
-  cancelled: 2,
 }
