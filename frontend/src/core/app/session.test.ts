@@ -4,6 +4,7 @@ import { ApiError } from '@/core/lib/api'
 import { jsonResponse as json, mockFetch } from '@/core/test/fetch'
 import {
   authorized,
+  createOrganization,
   getSession,
   SESSION_STORAGE_KEY,
   sessionFromApi,
@@ -175,6 +176,45 @@ describe('signInWithPassword', () => {
     ).rejects.toMatchObject({ status: 401, message: 'Invalid or expired credentials' })
     expect(getSession()).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createOrganization', () => {
+  const birchwood = {
+    organizationName: 'Birchwood Supply',
+    fullName: 'Ada Birch',
+    email: 'ada@birchwood.test',
+    password: 'birchwood-password',
+  }
+
+  it('creates the organization, then signs its owner in with the returned token', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ access_token: 'jwt', token_type: 'bearer', expires_in: 3600 }))
+      .mockResolvedValueOnce(json({ ...me, role: 'owner' }))
+
+    const result = await createOrganization(birchwood)
+
+    expect(result.user.role).toBe('Owner')
+    expect(getSession()).toBe(result)
+
+    const [createUrl, createInit] = fetchMock.mock.calls[0]
+    expect(createUrl).toBe('/api/base/organizations')
+    expect(JSON.parse(String(createInit?.body))).toEqual({
+      organization_name: 'Birchwood Supply',
+      full_name: 'Ada Birch',
+      email: 'ada@birchwood.test',
+      password: 'birchwood-password',
+    })
+    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer jwt' })
+  })
+
+  it('stays signed out when the name is taken', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: 'conflict', message: 'Name taken', details: {} }, 409),
+    )
+
+    await expect(createOrganization(birchwood)).rejects.toMatchObject({ status: 409 })
+    expect(getSession()).toBeNull()
   })
 })
 

@@ -9,6 +9,7 @@ export const manifest: AddonManifest = {
       id: 'base.sign-in',
       path: '/',
       layout: 'bare',
+      writes: ['Create an organization'],
       load: () => import('./screens/SignInScreen').then((m) => m.SignInScreen),
     },
     { path: '/admin', redirect: '/admin/people' },

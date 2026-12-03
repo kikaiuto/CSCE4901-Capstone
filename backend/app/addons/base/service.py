@@ -6,14 +6,20 @@ from collections.abc import Collection, Iterable, Iterator, Mapping
 from functools import cache
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.addons.base import repository
 from app.addons.base.models import User
-from app.addons.base.schemas import CurrentUserResponse, LoginRequest, TokenResponse
+from app.addons.base.schemas import (
+    CreateOrganizationRequest,
+    CurrentUserResponse,
+    LoginRequest,
+    TokenResponse,
+)
 from app.core.config import get_settings
 from app.core.contracts.identity import UserSummary
-from app.core.errors import Unauthorized
+from app.core.errors import Conflict, Unauthorized
 from app.core.roles import Role
 from app.core.security import TokenClaims, hash_password, issue_access_token, verify_password
 from app.core.tenancy import TenantContext
@@ -22,6 +28,8 @@ logger = logging.getLogger("app.addons.base")
 
 IDENTITY_KEY = "base.identity"
 INVALID_CREDENTIALS = "Invalid or expired credentials"
+ORGANIZATION_NAME_TAKEN = "An organization with this name already exists"
+ROLE_NAMES = tuple(role.value.title() for role in Role)
 
 
 def _role(name: str) -> Role | None:
@@ -86,11 +94,39 @@ async def login(payload: LoginRequest, session: AsyncSession) -> TokenResponse:
     verified = await _verify(payload.password.get_secret_value(), stored_hash)
     if not usable or not verified:
         raise Unauthorized(INVALID_CREDENTIALS)
-    claims = TokenClaims(user.user_id, user.organization_id, _own_role(role_name))
+    return _token_for(TokenClaims(user.user_id, user.organization_id, _own_role(role_name)))
+
+
+def _token_for(claims: TokenClaims) -> TokenResponse:
     return TokenResponse(
         access_token=issue_access_token(claims),
         expires_in=get_settings().jwt_expiry_minutes * 60,
     )
+
+
+async def create_organization(
+    payload: CreateOrganizationRequest, session: AsyncSession
+) -> TokenResponse:
+    if await repository.organization_name_taken(session, payload.organization_name):
+        raise Conflict(ORGANIZATION_NAME_TAKEN)
+    password_hash = await asyncio.to_thread(hash_password, payload.password.get_secret_value())
+    try:
+        owner = await repository.create_organization(
+            session,
+            name=payload.organization_name,
+            role_names=ROLE_NAMES,
+            owner_role=Role.OWNER.value.title(),
+            email=payload.email,
+            full_name=payload.full_name,
+            password_hash=password_hash,
+        )
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if repository.ORGANIZATION_NAME_INDEX in str(exc.orig):
+            raise Conflict(ORGANIZATION_NAME_TAKEN) from exc
+        raise
+    return _token_for(TokenClaims(owner.user_id, owner.organization_id, Role.OWNER))
 
 
 async def check_identity(session: AsyncSession, claims: TokenClaims) -> None:

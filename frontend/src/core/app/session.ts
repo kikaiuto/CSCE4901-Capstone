@@ -43,6 +43,13 @@ export interface Credentials {
   password: string
 }
 
+export interface NewOrganization {
+  organizationName: string
+  fullName: string
+  email: string
+  password: string
+}
+
 export const SESSION_STORAGE_KEY = 'sector7.session'
 
 let current: Session | null | undefined
@@ -156,6 +163,16 @@ export function sessionFromApi(
   }
 }
 
+async function startSession(token: TokenResponse, signal?: AbortSignal): Promise<Session> {
+  const me = await api.get<CurrentUserResponse>('/api/base/auth/me', {
+    token: token.access_token,
+    signal,
+  })
+  const session = sessionFromApi(token.access_token, me, token.expires_in)
+  signIn(session)
+  return session
+}
+
 export async function signInWithPassword(
   credentials: Credentials,
   signal?: AbortSignal,
@@ -169,13 +186,24 @@ export async function signInWithPassword(
     },
     { signal },
   )
-  const me = await api.get<CurrentUserResponse>('/api/base/auth/me', {
-    token: token.access_token,
-    signal,
-  })
-  const session = sessionFromApi(token.access_token, me, token.expires_in)
-  signIn(session)
-  return session
+  return startSession(token, signal)
+}
+
+export async function createOrganization(
+  input: NewOrganization,
+  signal?: AbortSignal,
+): Promise<Session> {
+  const token = await api.post<TokenResponse>(
+    '/api/base/organizations',
+    {
+      organization_name: input.organizationName,
+      full_name: input.fullName,
+      email: input.email,
+      password: input.password,
+    },
+    { signal },
+  )
+  return startSession(token, signal)
 }
 
 export async function authorized<T>(

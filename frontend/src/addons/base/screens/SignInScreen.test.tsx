@@ -297,13 +297,8 @@ describe('SignInScreen', () => {
     )
   })
 
-  it('leaves password recovery and organization creation unwired', async () => {
+  it('leaves password recovery unwired', async () => {
     renderSignIn()
-
-    expect(screen.getByRole('button', { name: 'Create an organization' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
 
     await chooseWorkspace()
 
@@ -311,6 +306,95 @@ describe('SignInScreen', () => {
       'aria-disabled',
       'true',
     )
+  })
+})
+
+describe('creating an organization', () => {
+  const created = { ...me, organization_id: 'org-new', organization_name: 'Birchwood Supply' }
+
+  async function openForm() {
+    await userEvent.click(screen.getByRole('button', { name: 'Create an organization' }))
+  }
+
+  async function fillForm(password = 'birchwood-password') {
+    await userEvent.type(screen.getByLabelText('Organization name'), 'Birchwood Supply')
+    await userEvent.type(screen.getByLabelText('Your name'), 'Ada Birch')
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@birchwood.test')
+    await userEvent.type(screen.getByLabelText('Password'), password)
+  }
+
+  it('is a live control that opens the form with the name focused', async () => {
+    renderSignIn()
+
+    const control = screen.getByRole('button', { name: 'Create an organization' })
+    expect(control).not.toHaveAttribute('aria-disabled')
+    await openForm()
+
+    expect(screen.getByRole('heading', { name: 'Create an organization' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Organization name')).toHaveFocus()
+  })
+
+  it('checks the form before calling the server', async () => {
+    renderSignIn()
+    await openForm()
+
+    await fillForm('short')
+    await userEvent.click(screen.getByRole('button', { name: /Create organization/ }))
+
+    expect(await screen.findByText('Use 12 to 128 characters')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('creates the organization, signs the owner in, and remembers the workspace', async () => {
+    fetchMock.mockResolvedValueOnce(json(token, 201)).mockResolvedValueOnce(json(created))
+    const router = renderSignIn()
+    await openForm()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: /Create organization/ }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/home'))
+    expect(getSession()?.organization).toEqual({ id: 'org-new', name: 'Birchwood Supply' })
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      organization_name: 'Birchwood Supply',
+      full_name: 'Ada Birch',
+      email: 'ada@birchwood.test',
+      password: 'birchwood-password',
+    })
+    expect(localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe('org-new')
+
+    signOut()
+    renderSignIn()
+    expect(screen.getByRole('heading', { name: 'Sign in to Birchwood Supply' })).toBeInTheDocument()
+  })
+
+  it('shows a taken name on the name field', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: 'conflict', message: 'Name taken', details: {} }, 409),
+    )
+    renderSignIn()
+    await openForm()
+
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: /Create organization/ }))
+
+    expect(
+      await screen.findByText(
+        'An organization with this name already exists. Choose another name.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Organization name')).toHaveFocus()
+    expect(getSession()).toBeNull()
+  })
+
+  it('goes back to the workspace choice', async () => {
+    renderSignIn()
+    await openForm()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to workspaces' }))
+
+    expect(screen.getByRole('heading', { name: 'Choose your workspace' })).toBeInTheDocument()
   })
 })
 

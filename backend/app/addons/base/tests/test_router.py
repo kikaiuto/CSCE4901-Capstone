@@ -225,3 +225,75 @@ async def test_a_row_with_an_unknown_role_name_does_not_break_the_listing(
     listed = {row["user_id"] for row in response.json()}
     assert str(first.users[Role.SALES]) not in listed
     assert listed == {str(uid) for role, uid in first.users.items() if role is not Role.SALES}
+
+
+SIGNUP = {
+    "organization_name": "Birchwood Supply",
+    "full_name": "Ada Birch",
+    "email": "Ada@Birchwood.test",
+    "password": "birchwood-password",
+}
+
+
+async def test_creating_an_organization_signs_the_owner_in(client, tenants):
+    created = await client.post("/api/base/organizations", json=SIGNUP)
+    assert created.status_code == 201
+    token = created.json()["access_token"]
+    me = await client.get("/api/base/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    body = me.json()
+    assert (body["organization_name"], body["role"], body["email"]) == (
+        "Birchwood Supply",
+        "owner",
+        "ada@birchwood.test",
+    )
+    login_again = await client.post(
+        "/api/base/auth/login",
+        json={
+            "organization_id": body["organization_id"],
+            "email": "ada@birchwood.test",
+            "password": SIGNUP["password"],
+        },
+    )
+    assert login_again.status_code == 200
+
+
+async def test_an_email_used_in_another_organization_is_not_revealed(client, tenants):
+    first, _ = tenants
+    created = await client.post(
+        "/api/base/organizations", json=SIGNUP | {"email": first.owner_email}
+    )
+    assert created.status_code == 201
+
+
+async def test_a_taken_organization_name_is_a_conflict(client, tenants):
+    response = await client.post(
+        "/api/base/organizations", json=SIGNUP | {"organization_name": " acme "}
+    )
+    assert response.status_code == 409
+    assert response.json()["error"] == "conflict"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"email": "not-an-email"},
+        {"email": "ada@birchwood"},
+        {"password": "short"},
+        {"password": "x" * 129},
+        {"organization_name": "   "},
+        {"full_name": ""},
+        {"role": "owner"},
+    ],
+)
+async def test_organization_creation_rejects_bad_input(client, tenants, change):
+    response = await client.post("/api/base/organizations", json=SIGNUP | change)
+    assert response.status_code == 422
+
+
+async def test_organization_creation_never_echoes_the_password(client, tenants, caplog):
+    response = await client.post("/api/base/organizations", json=SIGNUP | {"email": "bad"})
+    assert SIGNUP["password"] not in response.text
+    created = await client.post("/api/base/organizations", json=SIGNUP)
+    assert SIGNUP["password"] not in created.text
+    assert SIGNUP["password"] not in caplog.text
