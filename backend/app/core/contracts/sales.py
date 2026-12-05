@@ -38,8 +38,18 @@ class OrderStatus(StrEnum):
 
 
 ORDER_TRANSITIONS: dict[OrderStatus, frozenset[OrderStatus]] = {
-    OrderStatus.DRAFT: frozenset({OrderStatus.CONFIRMED, OrderStatus.CANCELLED}),
-    OrderStatus.CONFIRMED: frozenset({OrderStatus.FULFILLED, OrderStatus.CANCELLED}),
+    OrderStatus.DRAFT: frozenset(
+        {
+            OrderStatus.CONFIRMED,
+            OrderStatus.CANCELLED,
+        }
+    ),
+    OrderStatus.CONFIRMED: frozenset(
+        {
+            OrderStatus.FULFILLED,
+            OrderStatus.CANCELLED,
+        }
+    ),
     OrderStatus.FULFILLED: frozenset(),
     OrderStatus.CANCELLED: frozenset(),
 }
@@ -47,7 +57,10 @@ ORDER_TRANSITIONS: dict[OrderStatus, frozenset[OrderStatus]] = {
 
 @dataclass(frozen=True, slots=True)
 class OrderLineDraft:
-    """No line_total: the server computes it (R13). Client totals are never read."""
+    """No line_total: the server computes it (R13).
+
+    Client totals are never read.
+    """
 
     product_id: uuid.UUID
     quantity: int
@@ -56,12 +69,16 @@ class OrderLineDraft:
 
 @dataclass(frozen=True, slots=True)
 class OrderDraft:
+    """Customer and product lines used to create an order."""
+
     customer_id: uuid.UUID
     lines: Sequence[OrderLineDraft]
 
 
 @dataclass(frozen=True, slots=True)
 class OrderLine:
+    """A persisted sales order line."""
+
     line_id: uuid.UUID
     product_id: uuid.UUID
     quantity: int
@@ -70,7 +87,10 @@ class OrderLine:
 
 @dataclass(frozen=True, slots=True)
 class Order:
-    """Mirrors sales_orders. Adding a number, owner, or tax split needs a migration."""
+    """Mirrors sales_orders.
+
+    Adding a number, owner, or tax split needs a migration.
+    """
 
     order_id: uuid.UUID
     customer_id: uuid.UUID
@@ -80,48 +100,107 @@ class Order:
     order_total: Decimal
 
 
+@dataclass(frozen=True, slots=True)
+class SalesDashboardMetrics:
+    """Read-only sales order KPIs for one organization.
+
+    All counts are derived from the authenticated organization's
+    sales orders.
+
+    fulfilled_sales_total includes only orders with status
+    FULFILLED. Draft, confirmed, and cancelled orders are excluded.
+
+    Monetary values use Decimal to preserve financial precision.
+    """
+
+    total_orders: int
+    draft_orders: int
+    confirmed_orders: int
+    fulfilled_orders: int
+    cancelled_orders: int
+    fulfilled_sales_total: Decimal
+
+
 class InvalidTransition(Conflict):
+    """Raised when a sales order attempts an invalid state transition."""
+
     code = "invalid_transition"
 
-    def __init__(self, current: OrderStatus, requested: OrderStatus) -> None:
+    def __init__(
+        self,
+        current: OrderStatus,
+        requested: OrderStatus,
+    ) -> None:
         super().__init__(f"An order in {current} cannot move to {requested}")
+
         self.current = current
         self.requested = requested
 
     def details(self) -> dict[str, Any]:
+        """Return the current, requested, and allowed order statuses."""
+
         return {
             "current": self.current.value,
             "requested": self.requested.value,
-            "allowed": sorted(s.value for s in ORDER_TRANSITIONS[self.current]),
+            "allowed": sorted(status.value for status in ORDER_TRANSITIONS[self.current]),
         }
 
 
 @runtime_checkable
 class SalesReader(Protocol):
-    async def get_order(self, ctx: TenantContext, order_id: uuid.UUID) -> Order:
-        """Raises NotFound for an id in another organization, same as a missing id."""
+    """Read-only operations available to other ERP addons."""
+
+    async def get_order(
+        self,
+        ctx: TenantContext,
+        order_id: uuid.UUID,
+    ) -> Order:
+        """Raise NotFound for missing or cross-organization order IDs."""
         ...
 
     async def list_orders(
-        self, ctx: TenantContext, status: OrderStatus | None = None
-    ) -> Sequence[Order]: ...
+        self,
+        ctx: TenantContext,
+        status: OrderStatus | None = None,
+    ) -> Sequence[Order]:
+        """List orders belonging to the authenticated organization."""
+        ...
 
 
 @runtime_checkable
 class SalesContract(SalesReader, Protocol):
-    """Writers. Each one flushes and leaves the commit to the request."""
+    """Sales write operations.
 
-    async def create_order(self, ctx: TenantContext, draft: OrderDraft) -> Order:
-        """Creates a DRAFT order, line and order totals computed here."""
+    Each operation flushes changes and leaves the final commit
+    to the request transaction.
+    """
+
+    async def create_order(
+        self,
+        ctx: TenantContext,
+        draft: OrderDraft,
+    ) -> Order:
+        """Create a DRAFT order using server-calculated line totals."""
         ...
 
     async def transition_order_status(
-        self, ctx: TenantContext, order_id: uuid.UUID, to: OrderStatus
+        self,
+        ctx: TenantContext,
+        order_id: uuid.UUID,
+        to: OrderStatus,
     ) -> Order:
-        """Raises InvalidTransition for any move ORDER_TRANSITIONS does not allow.
-        DRAFT -> CONFIRMED reserves stock through InventoryContract.reserve and
-        propagates InsufficientStock. CONFIRMED -> FULFILLED ships through
-        InventoryContract.ship and posts revenue and COGS through
-        AccountingContract.post_sale, using the costs ship returned, in the same
-        transaction. CONFIRMED -> CANCELLED releases the reservation."""
+        """Transition an order to an allowed state.
+
+        DRAFT -> CONFIRMED:
+            Reserve stock using InventoryContract.
+
+        CONFIRMED -> FULFILLED:
+            Ship inventory and post revenue and COGS through
+            AccountingContract in the same transaction.
+
+        CONFIRMED -> CANCELLED:
+            Release the existing stock reservation.
+
+        Invalid transitions raise InvalidTransition.
+        """
         ...
